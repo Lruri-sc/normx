@@ -4,13 +4,17 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"os"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/config"
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/common"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/entity"
+	"github.com/mhsanaei/3x-ui/v3/internal/xray"
 
 	"gorm.io/gorm"
 )
@@ -257,21 +261,36 @@ func checkListenAddressLocal(name, listen string) error {
 	return probe.Close()
 }
 
-// checkChangedListenAddresses probes only listeners that become active or move to a
-// new address, so an unchanged stale one never blocks an unrelated save.
-func checkChangedListenAddresses(current, next []panelListener) error {
+// checkListenPortFree refuses a port the panel cannot open: it would exit on its restart and
+// take Xray down with it. A port this process already holds is its own to move back to.
+func checkListenPortFree(l panelListener) error {
+	probe, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", net.JoinHostPort(l.bind.listen, strconv.Itoa(l.port)))
+	if err == nil {
+		return probe.Close()
+	}
+	held, lookupErr := xray.ProcessListeningSockets(os.Getpid())
+	if lookupErr != nil || slices.ContainsFunc(held, func(s xray.OwnedSocket) bool {
+		return strings.HasPrefix(s.Network, "tcp") && int(s.LocalPort) == l.port
+	}) {
+		return nil
+	}
+	return common.NewErrorf("the panel's %s cannot open port %d: %v", l.name, l.port, err)
+}
+
+// checkMovedListeners probes only listeners that become active or move, so an unchanged
+// stale one never blocks an unrelated save.
+func checkMovedListeners(current, next []panelListener) error {
 	for _, n := range next {
-		changed := true
-		for _, c := range current {
-			if c.name == n.name {
-				changed = c.bind.listen != n.bind.listen
+		i := slices.IndexFunc(current, func(c panelListener) bool { return c.name == n.name })
+		if i < 0 || current[i].bind.listen != n.bind.listen {
+			if err := checkListenAddressLocal(n.name, n.bind.listen); err != nil {
+				return err
 			}
 		}
-		if !changed {
-			continue
-		}
-		if err := checkListenAddressLocal(n.name, n.bind.listen); err != nil {
-			return err
+		if i < 0 || current[i].port != n.port {
+			if err := checkListenPortFree(n); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

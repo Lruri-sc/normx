@@ -537,6 +537,19 @@ func (s *NodeService) saveNodeUpdate(db *gorm.DB, id int, updates map[string]any
 	return nil
 }
 
+// NodeRouteChanged reports a change to where a node is or how the panel gets in.
+func NodeRouteChanged(old, next *model.Node) bool {
+	return old.Scheme != next.Scheme ||
+		old.Address != next.Address ||
+		old.Port != next.Port ||
+		old.BasePath != next.BasePath ||
+		old.ApiToken != next.ApiToken ||
+		old.AllowPrivateAddress != next.AllowPrivateAddress ||
+		old.TlsVerifyMode != next.TlsVerifyMode ||
+		old.PinnedCertSha256 != next.PinnedCertSha256 ||
+		old.OutboundTag != next.OutboundTag
+}
+
 func (s *NodeService) RuntimeNodeFromRequest(id int, req *NodeMutationRequest) (*model.Node, error) {
 	if err := req.validateCredentials(id == 0); err != nil {
 		return nil, err
@@ -580,6 +593,8 @@ func (s *NodeService) NodeFromRequestForCertificate(req *NodeMutationRequest) (*
 	if n.BasePath == "" {
 		n.BasePath = "/"
 	}
+	// The pin is taken from this certificate, so there need not be one to fetch it.
+	n.TlsVerifyMode, n.PinnedCertSha256 = "skip", ""
 	if err := s.normalize(n); err != nil {
 		return nil, err
 	}

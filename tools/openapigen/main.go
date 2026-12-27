@@ -78,6 +78,7 @@ func run(root, outDir string) error {
 				"AllSettingView",
 				"HostGroup",
 				"PanelRestart",
+				"XraySaved",
 			),
 		},
 		{
@@ -132,6 +133,7 @@ func run(root, outDir string) error {
 			StructAllow: setOf(
 				"InboundOption",
 				"InboundTagChangeCheck",
+				"InboundMoveBlock",
 				"InboundMovePreview",
 				"InboundMoveStatus",
 				"InboundInfoPage",
@@ -207,7 +209,7 @@ func run(root, outDir string) error {
 		},
 		{
 			Path:        resolveRel(root, "internal/web/service/panel"),
-			StructAllow: setOf("ApiTokenView", "PanelUpdateStatus", "Sponsor", "SponsorList"),
+			StructAllow: setOf("ApiTokenView", "PanelUpdateStatus"),
 		},
 		{
 			Path:        resolveRel(root, "internal/web/controller"),

@@ -887,6 +887,7 @@ func (a *SUBController) subPageContext(page PageData) map[string]any {
 		"used":          page.Used,
 		"remained":      page.Remained,
 		"expire":        page.Expire,
+		"firstUseTerm":  page.FirstUseTerm,
 		"lastOnline":    page.LastOnline,
 		"downloadByte":  page.DownloadByte,
 		"uploadByte":    page.UploadByte,

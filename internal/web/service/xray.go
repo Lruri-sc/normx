@@ -67,6 +67,7 @@ type xrayLifecycle struct {
 	startupCancel       context.CancelFunc
 	startupCanceled     bool
 	stopSeq             uint64
+	replacing           bool // one core has been told to stop so that the next can start
 }
 
 // heldBackCauses keeps independent held-back reasons apart: each slot is
@@ -112,6 +113,24 @@ func (s *xrayLifecycle) snapshot() (*xray.Process, string) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.process, s.result
+}
+
+// beginReplacement opens the gap between two cores; the returned func closes it.
+func (s *xrayLifecycle) beginReplacement() func() {
+	set := func(replacing bool) {
+		s.mu.Lock()
+		s.replacing = replacing
+		s.mu.Unlock()
+	}
+	set(true)
+	return func() { set(false) }
+}
+
+// isUp counts the gap between two cores as running: nobody stopped Xray, it is coming back.
+func (s *xrayLifecycle) isUp() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.replacing || (s.process != nil && s.process.IsRunning())
 }
 
 func (s *xrayLifecycle) lastError() error {
@@ -2646,6 +2665,7 @@ func (s *XrayService) restartXrayFromLockedWithStopSeq(isForce bool, origin, tri
 		}
 		invalidateTuicRelayReadiness(process.GetConfig())
 		invalidateTuicRelayReadiness(xrayConfig)
+		defer xrayState.beginReplacement()()
 		exited, stopErr := s.stopAndCheckCoreExit(process)
 		if !exited {
 			// A stale desired config stays held back on stop failure; an unchanged

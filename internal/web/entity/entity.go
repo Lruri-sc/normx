@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/util/common"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/cronspec"
@@ -17,7 +18,14 @@ import (
 type Msg struct {
 	Success bool   `json:"success"`
 	Msg     string `json:"msg"`
-	Obj     any    `json:"obj"`
+	// Reason is what went wrong on its own; Msg wraps the same words in the name of the request.
+	Reason string `json:"reason,omitempty"`
+	Obj    any    `json:"obj"`
+}
+
+// XraySaved says whether the saved template waits for a geo database the panel is downloading.
+type XraySaved struct {
+	Downloading bool `json:"downloading" example:"true"`
 }
 
 // PanelRestart describes the listener that took the restart call and the one that follows.
@@ -28,7 +36,11 @@ type PanelRestart struct {
 	NextTLS  bool `json:"nextTls" example:"false"`
 }
 
+const maxServerNameLength = 64
+
 type AllSetting struct {
+	// What the panel calls this machine beside its nodes; empty until the operator names it.
+	ServerName    string `json:"serverName" form:"serverName" example:"Tokyo"`
 	WebListen     string `json:"webListen" form:"webListen"`
 	WebDomain     string `json:"webDomain" form:"webDomain"`
 	WebPort       int    `json:"webPort" form:"webPort" validate:"gte=1,lte=65535"`
@@ -348,6 +360,11 @@ func normalizeDomain(name, value string) (string, error) {
 }
 
 func (s *AllSetting) CheckValid() error {
+	s.ServerName = strings.TrimSpace(s.ServerName)
+	if n := utf8.RuneCountInString(s.ServerName); n > maxServerNameLength {
+		return common.NewErrorf("server name must be at most %d characters, got %d", maxServerNameLength, n)
+	}
+
 	for _, d := range []struct {
 		name  string
 		value *string

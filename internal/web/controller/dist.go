@@ -100,6 +100,10 @@ func marshalJSString(s string) string {
 	return string(b)
 }
 
+func metaTag(name, content string) string {
+	return `<meta name="` + name + `" content="` + htmlpkg.EscapeString(content) + `">`
+}
+
 func serveDistPage(c *gin.Context, name string) {
 	body, err := fs.ReadFile(distFS, "dist/"+name)
 	if err != nil {
@@ -123,22 +127,18 @@ func serveDistPage(c *gin.Context, name string) {
 		logger.Warning("Unable to mint CSRF token for", name+":", err)
 		csrfToken = ""
 	}
-	csrfMeta := []byte(`<meta name="csrf-token" content="` + htmlpkg.EscapeString(csrfToken) + `">`)
-	basePathMeta := []byte(`<meta name="base-path" content="` + htmlpkg.EscapeString(basePath) + `">`)
 
 	nonceAttr := ""
 	if nonce := c.GetString("csp_nonce"); nonce != "" {
 		nonceAttr = ` nonce="` + htmlpkg.EscapeString(nonce) + `"`
 	}
-	script := `<script data-cfasync="false"` + nonceAttr + `>window.X_UI_BASE_PATH=` + marshalJSString(basePath)
+	head := `<script data-cfasync="false"` + nonceAttr + `>window.X_UI_BASE_PATH=` + marshalJSString(basePath) + `;</script>`
+	head += metaTag("csrf-token", csrfToken) + metaTag("base-path", basePath)
+	// Nobody has signed in on the login page yet, so it doesn't say what runs here.
 	if name != "login.html" {
-		script += `;window.X_UI_CUR_VER=` + marshalJSString(config.GetPanelVersion())
-		script += `;window.X_UI_DB_TYPE=` + marshalJSString(config.GetDBKind())
+		head += metaTag("panel-version", config.GetPanelVersion()) + metaTag("db-type", config.GetDBKind())
 	}
-	script += `;</script>`
-	inject := []byte(script)
-	inject = append(inject, csrfMeta...)
-	inject = append(inject, basePathMeta...)
+	inject := []byte(head)
 	inject = append(inject, pwaHeadInjection(basePath, name)...)
 	inject = append(inject, []byte(`</head>`)...)
 	out := bytes.Replace(body, []byte("</head>"), inject, 1)

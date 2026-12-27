@@ -3,8 +3,11 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -439,6 +442,77 @@ func storedSetting(t *testing.T, key string) string {
 	return value
 }
 
+// holdPortElsewhere has another process listen on a loopback port until the test ends.
+func holdPortElsewhere(t *testing.T) int {
+	t.Helper()
+	cmd := exec.Command(os.Args[0], "-test.run=^TestHoldPortHelper$")
+	cmd.Env = append(os.Environ(), "XUI_TEST_HOLD_PORT=1")
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatalf("stdin: %v", err)
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatalf("stdout: %v", err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("start the port holder: %v", err)
+	}
+	t.Cleanup(func() {
+		stdin.Close()
+		_ = cmd.Wait()
+	})
+	var port int
+	if _, err := fmt.Fscanf(stdout, "port %d\n", &port); err != nil {
+		t.Fatalf("read the held port: %v", err)
+	}
+	return port
+}
+
+func TestHoldPortHelper(t *testing.T) {
+	if os.Getenv("XUI_TEST_HOLD_PORT") == "" {
+		t.Skip("runs only as the child of holdPortElsewhere")
+	}
+	held, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("hold a port: %v", err)
+	}
+	defer held.Close()
+	fmt.Printf("port %d\n", held.Addr().(*net.TCPAddr).Port)
+	_, _ = io.Copy(io.Discard, os.Stdin)
+}
+
+// A panel restarted onto a port it cannot open exits, and Xray goes down with it.
+func TestPanelCannotMoveOntoAPortAnotherProgramHolds(t *testing.T) {
+	for _, tc := range []struct {
+		listener, key string
+		set           func(*entity.AllSetting, int)
+	}{
+		{webListenerName, "webPort", func(a *entity.AllSetting, port int) { a.WebPort = port }},
+		{subListenerName, "subPort", func(a *entity.AllSetting, port int) { a.SubPort = port }},
+	} {
+		t.Run(tc.listener, func(t *testing.T) {
+			setupConflictDB(t)
+			seedPanelSettings(t, map[string]string{"webListen": "127.0.0.1", "subEnable": "true", "subListen": "127.0.0.1"})
+			before := storedSetting(t, tc.key)
+			port := holdPortElsewhere(t)
+			s := &SettingService{}
+			all, err := s.GetAllSetting()
+			if err != nil {
+				t.Fatalf("GetAllSetting: %v", err)
+			}
+			tc.set(all, port)
+			err = s.UpdateAllSetting(all, SecretClears{})
+			if want := fmt.Sprintf("the panel's %s cannot open port %d: ", tc.listener, port); err == nil || !strings.HasPrefix(err.Error(), want) {
+				t.Fatalf("UpdateAllSetting error = %v, want prefix %q", err, want)
+			}
+			if got := storedSetting(t, tc.key); got != before {
+				t.Fatalf("%s = %q after the refusal, want %q kept", tc.key, got, before)
+			}
+		})
+	}
+}
+
 func TestPanelListenAddressMustBeLocal(t *testing.T) {
 	t.Run("panel settings refuse a foreign web or subscription listen IP", func(t *testing.T) {
 		needForeignListen(t)
@@ -522,6 +596,27 @@ func TestPanelListenAddressMustBeLocal(t *testing.T) {
 		}
 		if err := s.UpdateAllSetting(all, SecretClears{}); err != nil {
 			t.Fatalf("re-saving while the panel holds %d: %v", port, err)
+		}
+	})
+
+	// Saved but not restarted yet, the panel still listens on the port it is going back to.
+	t.Run("the panel can go back to the port it still holds", func(t *testing.T) {
+		setupConflictDB(t)
+		held, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatalf("hold a port: %v", err)
+		}
+		defer held.Close()
+		port := held.Addr().(*net.TCPAddr).Port
+		seedPanelSettings(t, map[string]string{"webListen": "127.0.0.1", "webPort": "1"})
+		s := &SettingService{}
+		all, err := s.GetAllSetting()
+		if err != nil {
+			t.Fatalf("GetAllSetting: %v", err)
+		}
+		all.WebPort = port
+		if err := s.UpdateAllSetting(all, SecretClears{}); err != nil {
+			t.Fatalf("going back to %d, which this process holds: %v", port, err)
 		}
 	})
 

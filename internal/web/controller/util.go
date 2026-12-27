@@ -132,11 +132,11 @@ func jsonMsgObj(c *gin.Context, msg string, obj any, err error) {
 		})
 		return
 	}
-	c.JSON(http.StatusOK, entity.Msg{
-		Success: success,
-		Msg:     outMsg,
-		Obj:     obj,
-	})
+	answer := entity.Msg{Success: success, Msg: outMsg, Obj: obj}
+	if err != nil {
+		answer.Reason = err.Error()
+	}
+	c.JSON(http.StatusOK, answer)
 }
 
 // pureJsonMsg sends a pure JSON message response with custom status code.

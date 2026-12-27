@@ -30,6 +30,14 @@ const (
 	DepletionReceiverBusyCode = "DEPLETION_RECEIVER_BUSY"
 	// SnapshotPartStaleCode marks a snapshot structure part that no longer matches its manifest token.
 	SnapshotPartStaleCode = "SNAPSHOT_PART_STALE"
+	// MoveEnrollmentCode marks an inbound move this node has not agreed to take part in with the caller.
+	MoveEnrollmentCode = "MOVE_ENROLLMENT_REQUIRED"
+	// MoveScopeCode marks an inbound move the caller's API token does not cover.
+	MoveScopeCode = "MOVE_SCOPE_REQUIRED"
+	// MoveOccupiedCode marks an inbound move whose port, tag or users this node already has.
+	MoveOccupiedCode = "MOVE_DESTINATION_OCCUPIED"
+	// MoveCoreStoppedCode marks an inbound move refused because Xray is stopped on this node.
+	MoveCoreStoppedCode = "MOVE_CORE_STOPPED"
 
 	// HashHeader carries the lowercase-hex SHA-256 of the (uncompressed) body.
 	HashHeader = "X-Config-Sha256"

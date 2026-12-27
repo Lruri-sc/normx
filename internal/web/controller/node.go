@@ -110,7 +110,7 @@ func (a *NodeController) list(c *gin.Context) {
 func (a *NodeController) get(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
-		jsonMsg(c, I18nWeb(c, "get"), err)
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
 	n, err := a.nodeService.GetViewById(id)
@@ -135,7 +135,7 @@ func (a *NodeController) overview(c *gin.Context) {
 func (a *NodeController) webCert(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
-		jsonMsg(c, I18nWeb(c, "get"), err)
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
 	files, err := a.nodeService.GetWebCertFiles(id)
@@ -190,7 +190,7 @@ func (a *NodeController) add(c *gin.Context) {
 func (a *NodeController) update(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
-		jsonMsg(c, I18nWeb(c, "get"), err)
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
 	n, ok := middleware.BindAndValidate[service.NodeMutationRequest](c)
@@ -202,7 +202,13 @@ func (a *NodeController) update(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.obtain"), err)
 		return
 	}
-	if n.OutboundTag == "" && old.OutboundTag == "" && (!n.ClearApiToken || n.Enable) {
+	next, err := a.nodeService.RuntimeNodeFromRequest(id, n)
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.update"), err)
+		return
+	}
+	// A node that is down can still be renamed or told what to sync.
+	if n.OutboundTag == "" && old.OutboundTag == "" && (!n.ClearApiToken || n.Enable) && service.NodeRouteChanged(old, next) {
 		if err := a.ensureReachable(c, n, id); err != nil {
 			jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.update"), err)
 			return
@@ -227,7 +233,7 @@ func (a *NodeController) update(c *gin.Context) {
 func (a *NodeController) del(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
-		jsonMsg(c, I18nWeb(c, "get"), err)
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
 	if err := a.nodeService.Delete(id); err != nil {
@@ -240,7 +246,7 @@ func (a *NodeController) del(c *gin.Context) {
 func (a *NodeController) setEnable(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
-		jsonMsg(c, I18nWeb(c, "get"), err)
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
 	body := struct {
@@ -329,7 +335,7 @@ func (a *NodeController) certFingerprint(c *gin.Context) {
 func (a *NodeController) probe(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
-		jsonMsg(c, I18nWeb(c, "get"), err)
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
 	n, err := a.nodeService.GetById(id)
@@ -441,7 +447,7 @@ func (a *NodeController) restartPanel(c *gin.Context) {
 func (a *NodeController) history(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
-		jsonMsg(c, I18nWeb(c, "get"), err)
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
 	metric := c.Param("metric")
@@ -461,7 +467,7 @@ func (a *NodeController) history(c *gin.Context) {
 func (a *NodeController) sharedRouting(c *gin.Context) {
 	shared, err := a.nodeService.GetSharedRouting()
 	if err != nil {
-		jsonMsg(c, I18nWeb(c, "get"), err)
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
 	jsonObj(c, shared, nil)

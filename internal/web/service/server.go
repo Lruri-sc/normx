@@ -708,6 +708,15 @@ func (s *ServerService) cpuSpeedMHz() float64 {
 	}
 }
 
+// diskTaken is what is gone from the disk that "/" is on. On macOS "/" shares it with the volume
+// that holds the data, and Used covers only its own part.
+func diskTaken(goos string, usage *disk.UsageStat) uint64 {
+	if goos == "darwin" && usage.Total > usage.Free {
+		return usage.Total - usage.Free
+	}
+	return usage.Used
+}
+
 func (s *ServerService) GetStatus(lastStatus *Status) *Status {
 	now := time.Now()
 	status := &Status{
@@ -774,7 +783,7 @@ func (s *ServerService) GetStatus(lastStatus *Status) *Status {
 	if err != nil {
 		logger.Warning("get disk usage failed:", err)
 	} else {
-		status.Disk.Current = diskInfo.Used
+		status.Disk.Current = diskTaken(runtime.GOOS, diskInfo)
 		status.Disk.Total = diskInfo.Total
 	}
 
@@ -831,7 +840,7 @@ func (s *ServerService) GetStatus(lastStatus *Status) *Status {
 	// Xray status: the published process decides Running even while its stop is
 	// unconfirmed; held-back causes are reported here and in the node list.
 	heldBack := s.xrayService.GetHeldBackConfig()
-	if process := currentXrayProcess(); process != nil && process.IsRunning() {
+	if xrayState.isUp() {
 		status.Xray.State = Running
 		status.Xray.ErrorMsg = heldBack
 	} else {
@@ -1900,6 +1909,7 @@ func (s *ServerService) GetMigration() ([]byte, string, error) {
 // uses towards its nodes. An import that overwrites them leaves the
 // destination unreachable on its own address, or impersonating the source.
 var hostBoundSettingKeys = []string{
+	"serverName",
 	"webListen", "webDomain", "webPort", "webCertFile", "webKeyFile", "webBasePath",
 	"subListen", "subDomain", "subPort", "subCertFile", "subKeyFile", "subURI", "subJsonURI",
 	"secret", "panelGuid",

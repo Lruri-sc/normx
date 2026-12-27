@@ -284,7 +284,7 @@ func (a *ClientController) getByTgId(c *gin.Context) {
 	}
 	results, err := a.clientService.BuildClientPayloads(&a.inboundService, records)
 	if err != nil {
-		jsonMsg(c, I18nWeb(c, "get"), err)
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
 	jsonObj(c, results, nil)

@@ -35,6 +35,62 @@ type InboundMovePreview struct {
 	WasEnabled     bool   `json:"wasEnabled" example:"true"`
 }
 
+// What a node still lacks before an inbound can move to it or away from it.
+const (
+	MoveNeedsHTTPS  = "https"
+	MoveNeedsEnroll = "enroll"
+	MoveNeedsToken  = "token"
+	MoveNeedsUpdate = "update"
+	MoveNeedsCore   = "core"
+)
+
+var moveNeeds = []struct {
+	err   error
+	needs string
+}{
+	{runtime.ErrInboundMovePeerTLS, MoveNeedsHTTPS},
+	{runtime.ErrInboundMovePeerEnrollment, MoveNeedsEnroll},
+	{runtime.ErrInboundMovePeerScope, MoveNeedsToken},
+	{runtime.ErrInboundMovePeerUnsupported, MoveNeedsUpdate},
+	{runtime.ErrInboundMovePeerStopped, MoveNeedsCore},
+	{ErrXrayNotRunning, MoveNeedsCore},
+}
+
+// InboundMoveBlock names the node that holds a move back, 0 for this panel, and what it still needs.
+type InboundMoveBlock struct {
+	NodeID int    `json:"nodeId" example:"2"`
+	Needs  string `json:"needs" example:"enroll"`
+}
+
+type moveNodeError struct {
+	nodeID int
+	err    error
+}
+
+func (e *moveNodeError) Error() string { return e.err.Error() }
+func (e *moveNodeError) Unwrap() error { return e.err }
+
+type movePortTakenError struct{ by *portConflictDetail }
+
+func (e *movePortTakenError) Error() string { return e.by.String() }
+func (e *movePortTakenError) Unwrap() error { return ErrMoveDestinationConflict }
+
+// ExplainInboundMoveRefusal says why a move was refused, and what a node needs when that would help.
+func ExplainInboundMoveRefusal(err error) (string, *InboundMoveBlock) {
+	if errors.Is(err, runtime.ErrInboundMovePeerOccupied) {
+		return runtime.ErrInboundMovePeerOccupied.Error(), nil
+	}
+	var at *moveNodeError
+	if errors.As(err, &at) {
+		for _, known := range moveNeeds {
+			if errors.Is(err, known.err) {
+				return known.err.Error(), &InboundMoveBlock{NodeID: at.nodeID, Needs: known.needs}
+			}
+		}
+	}
+	return err.Error(), nil
+}
+
 func (s *InboundService) previewDisabledMove(ctx context.Context, userID, inboundID, destinationID int) (InboundMovePreview, inboundmove.Plan, error) {
 	var preview InboundMovePreview
 	plan := inboundmove.Plan{
@@ -104,16 +160,16 @@ func (s *InboundService) previewDisabledMove(ctx context.Context, userID, inboun
 					return preview, plan, err
 				}
 				if conflict != nil {
-					return preview, plan, ErrMoveDestinationConflict
+					return preview, plan, &movePortTakenError{conflict}
 				}
 				if err := validateInboundBuildInput(&desired); err != nil {
 					return preview, plan, err
 				}
 				if err := checkMoveSourceListener(ctx, row.Tag, false); err != nil {
-					return preview, plan, err
+					return preview, plan, &moveNodeError{0, err}
 				}
 			} else if process := currentXrayProcess(); process == nil || !process.IsRunning() {
-				return preview, plan, ErrXrayNotRunning
+				return preview, plan, &moveNodeError{0, ErrXrayNotRunning}
 			}
 			continue
 		}
@@ -121,13 +177,24 @@ func (s *InboundService) previewDisabledMove(ctx context.Context, userID, inboun
 		if err := db.Where("enable = ?", true).Take(&node, id).Error; err != nil {
 			return preview, plan, err
 		}
+		if role == inboundmove.Destination {
+			desired := row
+			desired.NodeID = &id
+			conflict, err := checkPortConflictTx(db, &desired, row.Id)
+			if err != nil {
+				return preview, plan, err
+			}
+			if conflict != nil {
+				return preview, plan, &movePortTakenError{conflict}
+			}
+		}
 		remote, err := runtime.GetManager().RemoteFor(&node)
 		if err != nil {
 			return preview, plan, err
 		}
 		peer, err := remote.IdentifyInboundMovePeer(ctx)
 		if err != nil {
-			return preview, plan, err
+			return preview, plan, &moveNodeError{id, err}
 		}
 		binding.Incarnation, binding.Resource = peer.Incarnation, "tag:"+row.Tag
 		request := runtime.InboundMovePeerRequest{
@@ -159,7 +226,7 @@ func (s *InboundService) previewDisabledMove(ctx context.Context, userID, inboun
 		}
 		request.Resource = binding.Resource
 		if err := remote.CheckInboundMovePeer(ctx, request); err != nil {
-			return preview, plan, err
+			return preview, plan, &moveNodeError{id, err}
 		}
 	}
 	return preview, plan, nil
@@ -578,13 +645,16 @@ func EnrollInboundMoveNode(ctx context.Context, id int) error {
 	defer cancel()
 	peer, err := remote.IdentifyInboundMovePeer(ctx)
 	if err != nil {
-		return err
+		return &moveNodeError{id, err}
 	}
 	guid, err := (&SettingService{}).GetPanelGuid()
 	if err != nil {
 		return err
 	}
-	return remote.EnrollInboundMovePeer(ctx, runtime.InboundMovePeerRequest{
+	if err := remote.EnrollInboundMovePeer(ctx, runtime.InboundMovePeerRequest{
 		Peer: peer, CoordinatorGUID: guid, CoordinatorIncarnation: inboundmove.CurrentIncarnation(),
-	})
+	}); err != nil {
+		return &moveNodeError{id, err}
+	}
+	return nil
 }

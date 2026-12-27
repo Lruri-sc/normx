@@ -169,7 +169,7 @@ func TestUpdateXraySettingReportsAGeofileStillDownloadingAsSaved(t *testing.T) {
 	rec := httptest.NewRecorder()
 	engine.ServeHTTP(rec, req)
 
-	const want = `{"success":true,"msg":"pages.settings.toasts.geofileDownloading","obj":null}`
+	const want = `{"success":true,"msg":"pages.settings.toasts.geofileDownloading","obj":{"downloading":true}}`
 	if got := strings.TrimSpace(rec.Body.String()); rec.Code != http.StatusOK || got != want {
 		t.Fatalf("POST /panel/api/xray/update = %d %s, want %s", rec.Code, got, want)
 	}

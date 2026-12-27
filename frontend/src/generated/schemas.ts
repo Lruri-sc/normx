@@ -219,6 +219,11 @@ export const SCHEMAS: Record<string, unknown> = {
       "restartXrayOnClientDisable": {
         "type": "boolean"
       },
+      "serverName": {
+        "description": "What the panel calls this machine beside its nodes; empty until the operator names it.",
+        "example": "Tokyo",
+        "type": "string"
+      },
       "sessionMaxAge": {
         "maximum": 525600,
         "minimum": 1,
@@ -777,6 +782,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "realityScanCandidates",
       "remarkTemplate",
       "restartXrayOnClientDisable",
+      "serverName",
       "sessionMaxAge",
       "smtpCpu",
       "smtpEnable",
@@ -1184,6 +1190,11 @@ export const SCHEMAS: Record<string, unknown> = {
       },
       "restartXrayOnClientDisable": {
         "type": "boolean"
+      },
+      "serverName": {
+        "description": "What the panel calls this machine beside its nodes; empty until the operator names it.",
+        "example": "Tokyo",
+        "type": "string"
       },
       "sessionMaxAge": {
         "maximum": 525600,
@@ -1754,6 +1765,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "realityScanCandidates",
       "remarkTemplate",
       "restartXrayOnClientDisable",
+      "serverName",
       "sessionMaxAge",
       "smtpCpu",
       "smtpEnable",
@@ -4822,6 +4834,24 @@ export const SCHEMAS: Record<string, unknown> = {
     ],
     "type": "object"
   },
+  "InboundMoveBlock": {
+    "description": "InboundMoveBlock names the node that holds a move back, 0 for this panel, and what it still needs.",
+    "properties": {
+      "needs": {
+        "example": "enroll",
+        "type": "string"
+      },
+      "nodeId": {
+        "example": 2,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "needs",
+      "nodeId"
+    ],
+    "type": "object"
+  },
   "InboundMovePreview": {
     "properties": {
       "clientCount": {
@@ -5551,6 +5581,10 @@ export const SCHEMAS: Record<string, unknown> = {
         "type": "string"
       },
       "obj": {},
+      "reason": {
+        "description": "Reason is what went wrong on its own; Msg wraps the same words in the name of the request.",
+        "type": "string"
+      },
       "success": {
         "type": "boolean"
       }
@@ -7554,90 +7588,6 @@ export const SCHEMAS: Record<string, unknown> = {
     ],
     "type": "object"
   },
-  "Sponsor": {
-    "description": "Sponsor is one paid placement published in the repo's sponsors.json.",
-    "properties": {
-      "enable": {
-        "example": true,
-        "nullable": true,
-        "type": "boolean"
-      },
-      "from": {
-        "example": "2026-10-01T00:00:00Z",
-        "format": "date-time",
-        "nullable": true,
-        "type": "string"
-      },
-      "id": {
-        "example": "acme-2026-10",
-        "type": "string"
-      },
-      "link": {
-        "example": "https://acme.example/?utm_source=3x-ui",
-        "type": "string"
-      },
-      "logo": {
-        "example": "/sponsors/logo/acme.png",
-        "type": "string"
-      },
-      "name": {
-        "example": "Acme VPS",
-        "type": "string"
-      },
-      "slots": {
-        "items": {
-          "type": "string"
-        },
-        "type": "array"
-      },
-      "text": {
-        "additionalProperties": {
-          "type": "string"
-        },
-        "type": "object"
-      },
-      "title": {
-        "additionalProperties": {
-          "type": "string"
-        },
-        "type": "object"
-      },
-      "until": {
-        "example": "2026-11-01T00:00:00Z",
-        "format": "date-time",
-        "type": "string"
-      }
-    },
-    "required": [
-      "id",
-      "link",
-      "name",
-      "slots",
-      "text",
-      "title",
-      "until"
-    ],
-    "type": "object"
-  },
-  "SponsorList": {
-    "description": "SponsorList is the active sponsor set plus the contact link for new sponsors.",
-    "properties": {
-      "contact": {
-        "example": "https://t.me/example",
-        "type": "string"
-      },
-      "sponsors": {
-        "items": {
-          "$ref": "#/components/schemas/Sponsor"
-        },
-        "type": "array"
-      }
-    },
-    "required": [
-      "sponsors"
-    ],
-    "type": "object"
-  },
   "Status": {
     "description": "Status represents comprehensive system and application status information.\nIt includes CPU, memory, disk, network statistics, and Xray process status.",
     "properties": {
@@ -8172,6 +8122,19 @@ export const SCHEMAS: Record<string, unknown> = {
       "name",
       "privateKey",
       "publicKey"
+    ],
+    "type": "object"
+  },
+  "XraySaved": {
+    "description": "XraySaved says whether the saved template waits for a geo database the panel is downloading.",
+    "properties": {
+      "downloading": {
+        "example": true,
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "downloading"
     ],
     "type": "object"
   },

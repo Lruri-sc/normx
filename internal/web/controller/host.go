@@ -78,7 +78,7 @@ func (a *HostController) get(c *gin.Context) {
 func (a *HostController) byInbound(c *gin.Context) {
 	inboundId, err := strconv.Atoi(c.Param("inboundId"))
 	if err != nil {
-		jsonMsg(c, I18nWeb(c, "get"), err)
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
 	hosts, err := a.hostService.GetHostsByInbound(inboundId)

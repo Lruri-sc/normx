@@ -3,7 +3,7 @@
   "info": {
     "title": "3X-UI Panel API",
     "version": "3.x",
-    "description": "Programmatic interface to a 3X-UI panel. Authenticate either by logging in (cookie) or with a scoped API token from Settings → Security → API Token (Bearer). Token access is limited by its admin, monitor, node-sync, or node-admin scope; treat admin tokens like the panel password."
+    "description": "Programmatic interface to a 3X-UI panel. Authenticate either by logging in (cookie) or with a scoped API token from Settings → Developer → API tokens (Bearer). Token access is limited by its admin, monitor, node-sync, or node-admin scope; treat admin tokens like the panel password."
   },
   "servers": [
     {
@@ -16,7 +16,7 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "description": "Scoped API token from Settings → Security → API Token. Send as `Authorization: Bearer <token>`."
+        "description": "Scoped API token from Settings → Developer → API tokens. Send as `Authorization: Bearer <token>`."
       },
       "cookieAuth": {
         "type": "apiKey",
@@ -244,6 +244,11 @@
           },
           "restartXrayOnClientDisable": {
             "type": "boolean"
+          },
+          "serverName": {
+            "description": "What the panel calls this machine beside its nodes; empty until the operator names it.",
+            "example": "Tokyo",
+            "type": "string"
           },
           "sessionMaxAge": {
             "maximum": 525600,
@@ -803,6 +808,7 @@
           "realityScanCandidates",
           "remarkTemplate",
           "restartXrayOnClientDisable",
+          "serverName",
           "sessionMaxAge",
           "smtpCpu",
           "smtpEnable",
@@ -1210,6 +1216,11 @@
           },
           "restartXrayOnClientDisable": {
             "type": "boolean"
+          },
+          "serverName": {
+            "description": "What the panel calls this machine beside its nodes; empty until the operator names it.",
+            "example": "Tokyo",
+            "type": "string"
           },
           "sessionMaxAge": {
             "maximum": 525600,
@@ -1780,6 +1791,7 @@
           "realityScanCandidates",
           "remarkTemplate",
           "restartXrayOnClientDisable",
+          "serverName",
           "sessionMaxAge",
           "smtpCpu",
           "smtpEnable",
@@ -4848,6 +4860,24 @@
         ],
         "type": "object"
       },
+      "InboundMoveBlock": {
+        "description": "InboundMoveBlock names the node that holds a move back, 0 for this panel, and what it still needs.",
+        "properties": {
+          "needs": {
+            "example": "enroll",
+            "type": "string"
+          },
+          "nodeId": {
+            "example": 2,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "needs",
+          "nodeId"
+        ],
+        "type": "object"
+      },
       "InboundMovePreview": {
         "properties": {
           "clientCount": {
@@ -5577,6 +5607,10 @@
             "type": "string"
           },
           "obj": {},
+          "reason": {
+            "description": "Reason is what went wrong on its own; Msg wraps the same words in the name of the request.",
+            "type": "string"
+          },
           "success": {
             "type": "boolean"
           }
@@ -7580,90 +7614,6 @@
         ],
         "type": "object"
       },
-      "Sponsor": {
-        "description": "Sponsor is one paid placement published in the repo's sponsors.json.",
-        "properties": {
-          "enable": {
-            "example": true,
-            "nullable": true,
-            "type": "boolean"
-          },
-          "from": {
-            "example": "2026-10-01T00:00:00Z",
-            "format": "date-time",
-            "nullable": true,
-            "type": "string"
-          },
-          "id": {
-            "example": "acme-2026-10",
-            "type": "string"
-          },
-          "link": {
-            "example": "https://acme.example/?utm_source=3x-ui",
-            "type": "string"
-          },
-          "logo": {
-            "example": "/sponsors/logo/acme.png",
-            "type": "string"
-          },
-          "name": {
-            "example": "Acme VPS",
-            "type": "string"
-          },
-          "slots": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "text": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "title": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "until": {
-            "example": "2026-11-01T00:00:00Z",
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "link",
-          "name",
-          "slots",
-          "text",
-          "title",
-          "until"
-        ],
-        "type": "object"
-      },
-      "SponsorList": {
-        "description": "SponsorList is the active sponsor set plus the contact link for new sponsors.",
-        "properties": {
-          "contact": {
-            "example": "https://t.me/example",
-            "type": "string"
-          },
-          "sponsors": {
-            "items": {
-              "$ref": "#/components/schemas/Sponsor"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "sponsors"
-        ],
-        "type": "object"
-      },
       "Status": {
         "description": "Status represents comprehensive system and application status information.\nIt includes CPU, memory, disk, network statistics, and Xray process status.",
         "properties": {
@@ -8201,6 +8151,19 @@
         ],
         "type": "object"
       },
+      "XraySaved": {
+        "description": "XraySaved says whether the saved template waits for a geo database the panel is downloading.",
+        "properties": {
+          "downloading": {
+            "example": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "downloading"
+        ],
+        "type": "object"
+      },
       "subscriptionPayload": {
         "description": "subscriptionPayload carries the rendered body back to the browser.",
         "properties": {
@@ -8447,7 +8410,7 @@
   "tags": [
     {
       "name": "Authentication",
-      "description": "Two authentication modes are supported. UI sessions use a cookie set by the login endpoint. Programmatic clients (bots, scripts, remote panels) authenticate with a Bearer token taken from Settings → Security → API Token. Both work for every endpoint under /panel/api/*."
+      "description": "Two authentication modes are supported. UI sessions use a cookie set by the login endpoint. Programmatic clients (bots, scripts, remote panels) authenticate with a Bearer token taken from Settings → Developer → API tokens. Both work for every endpoint under /panel/api/*."
     },
     {
       "name": "Inbounds",
@@ -8495,7 +8458,7 @@
     },
     {
       "name": "Subscription Balancers",
-      "description": "Client-side balancers for the JSON subscription: each enabled balancer is emitted as one extra config document whose members are the proxy outbounds of the selected inbounds (routing.balancers + burstObservatory). Managed in Settings → Sub Balancers."
+      "description": "Client-side balancers for the JSON subscription: each enabled balancer is emitted as one extra config document whose members are the proxy outbounds of the selected inbounds (routing.balancers + burstObservatory). Managed in Settings → Subscription."
     },
     {
       "name": "Subscription Server",
@@ -8664,61 +8627,6 @@
         "security": []
       }
     },
-    "/sponsors": {
-      "get": {
-        "tags": [
-          "Authentication"
-        ],
-        "summary": "Public. Active paid sponsor placements read from the project sponsors.json (cached for 1h); entries outside their from/until window are dropped. Logos are proxied by the panel at /sponsors/logo/{name}. Used by the login page and panel sponsor slots.",
-        "operationId": "get_sponsors",
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "msg": {
-                      "type": "string"
-                    },
-                    "obj": {
-                      "$ref": "#/components/schemas/SponsorList"
-                    }
-                  }
-                },
-                "example": {
-                  "success": true,
-                  "obj": {
-                    "contact": "https://t.me/example",
-                    "sponsors": [
-                      {
-                        "enable": true,
-                        "from": "2026-10-01T00:00:00Z",
-                        "id": "acme-2026-10",
-                        "link": "https://acme.example/?utm_source=3x-ui",
-                        "logo": "/sponsors/logo/acme.png",
-                        "name": "Acme VPS",
-                        "slots": [
-                          ""
-                        ],
-                        "text": {},
-                        "title": {},
-                        "until": "2026-11-01T00:00:00Z"
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": []
-      }
-    },
     "/getTwoFactorEnable": {
       "post": {
         "tags": [
@@ -8847,7 +8755,7 @@
         "tags": [
           "Inbounds"
         ],
-        "summary": "Check a disabled inbound move and return the endpoints, client count and confirmation digest.",
+        "summary": "Check a disabled inbound move and return the endpoints, client count and confirmation digest. When a node holds the move back, `obj` is an InboundMoveBlock: the node, and whether it needs `https`, `enroll`, `token`, `update` or `core`.",
         "operationId": "post_panel_api_inbounds_move_id_preview",
         "parameters": [
           {
@@ -9179,7 +9087,7 @@
         "tags": [
           "Inbounds"
         ],
-        "summary": "Use the configured node-admin credential to enroll this panel as a move coordinator on the selected node.",
+        "summary": "Use the configured node-admin credential to enroll this panel as a move coordinator on the selected node. Needed again after either panel restarts.",
         "operationId": "post_panel_api_inbounds_move_enroll_id",
         "parameters": [
           {
@@ -21147,7 +21055,7 @@
         "tags": [
           "MCP"
         ],
-        "summary": "Stateless streamable-HTTP MCP endpoint (JSON-RPC 2.0). Exposes panel tools for inbounds, clients, server, Xray, nodes, hosts and settings; each tool call runs the matching /panel/api route with the caller’s credentials. Off by default: answers 404 until the MCP server is enabled under Settings → Security → API Token.",
+        "summary": "Stateless streamable-HTTP MCP endpoint (JSON-RPC 2.0). Exposes panel tools for inbounds, clients, server, Xray, nodes, hosts and settings; each tool call runs the matching /panel/api route with the caller’s credentials. Off by default: answers 404 until the MCP server is enabled under Settings → Developer.",
         "operationId": "post_panel_api_mcp",
         "parameters": [
           {
@@ -22161,7 +22069,26 @@
                     "msg": {
                       "type": "string"
                     },
-                    "obj": {}
+                    "obj": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/XraySaved"
+                        },
+                        {
+                          "type": "object",
+                          "nullable": true,
+                          "enum": [
+                            null
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "downloading": true
                   }
                 }
               }

@@ -11,6 +11,8 @@ import (
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/cookie"
 	"github.com/gin-gonic/gin"
+
+	"github.com/mhsanaei/3x-ui/v3/internal/config"
 )
 
 func TestWithServerBasePath(t *testing.T) {
@@ -120,6 +122,46 @@ func TestServeDistPageEscapesInlineScriptAndAssetAttributes(t *testing.T) {
 			}
 			if !strings.Contains(body, `src="`+wantEscAttr+`assets/`) {
 				t.Fatalf("body missing HTML-escaped src attribute:\n%s", body)
+			}
+		})
+	}
+}
+
+// The login page takes these over from the panel's page once somebody is signed in.
+func TestServeDistPageTellsOnlyThePanelWhatItRuns(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	oldDistFS := distFS
+	page := &fstest.MapFile{Data: []byte(`<!doctype html><html><head></head><body></body></html>`)}
+	SetDistFS(fstest.MapFS{"dist/index.html": page, "dist/login.html": page})
+	t.Cleanup(func() { SetDistFS(oldDistFS) })
+
+	told := []string{
+		`<meta name="panel-version" content="` + config.GetPanelVersion() + `">`,
+		`<meta name="db-type" content="` + config.GetDBKind() + `">`,
+	}
+	for _, test := range []struct {
+		page string
+		want bool
+	}{
+		{page: "index.html", want: true},
+		{page: "login.html", want: false},
+	} {
+		t.Run(test.page, func(t *testing.T) {
+			engine := gin.New()
+			engine.Use(sessions.Sessions("3x-ui", cookie.NewStore([]byte("dist-told-test-secret"))))
+			engine.GET("/", func(c *gin.Context) { serveDistPage(c, test.page) })
+
+			w := httptest.NewRecorder()
+			engine.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+
+			for _, meta := range told {
+				if got := strings.Contains(w.Body.String(), meta); got != test.want {
+					t.Errorf("%s contains %s = %v, want %v:\n%s", test.page, meta, got, test.want, w.Body.String())
+				}
+			}
+			if !test.want && strings.Contains(w.Body.String(), config.GetPanelVersion()) {
+				t.Errorf("%s gives the version away:\n%s", test.page, w.Body.String())
 			}
 		})
 	}

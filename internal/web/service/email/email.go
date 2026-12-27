@@ -353,9 +353,8 @@ func (s *EmailService) SendTest() error {
 	)
 }
 
-// classifySMTPError maps a raw SMTP error to an i18n key. The key is returned
-// unprefixed: the caller renders it under "pages.settings.", as does every
-// other Message this file produces.
+// classifySMTPError maps a raw SMTP error to a code, like every other Message
+// this file produces; the page has the words for each (frontend/src/app/reason.ts).
 func classifySMTPError(err error) string {
 	msg := err.Error()
 	msgLower := strings.ToLower(msg)

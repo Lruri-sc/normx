@@ -63,6 +63,7 @@ var defaultValueMap = map[string]string{
 	"networkTrafficMode":      "legacy",
 	"networkTrafficInterface": "",
 	"xrayTemplateConfig":      xrayTemplateConfig,
+	"serverName":              "",
 	"webListen":               "",
 	"webDomain":               "",
 	"webPort":                 "2053",
@@ -738,6 +739,10 @@ func (s *SettingService) SetListen(ip string) error {
 		return err
 	}
 	return s.setString("webListen", ip)
+}
+
+func (s *SettingService) GetServerName() (string, error) {
+	return s.getString("serverName")
 }
 
 func (s *SettingService) GetWebDomain() (string, error) {
@@ -2151,10 +2156,11 @@ func (s *SettingService) UpdateAllSetting(allSetting *entity.AllSetting, clears 
 	if err != nil {
 		return err
 	}
-	if err := checkChangedListenAddresses(current, listeners); err != nil {
+	// An inbound in the way is named; only what is left is another program's.
+	if err := checkPanelListenersFreeFrom(database.GetDB(), current, listeners); err != nil {
 		return err
 	}
-	if err := checkPanelListenersFreeFrom(database.GetDB(), current, listeners); err != nil {
+	if err := checkMovedListeners(current, listeners); err != nil {
 		return err
 	}
 
@@ -2513,6 +2519,7 @@ func (s *SettingService) GetDefaultSettings(host string) (any, error) {
 		"datepicker":       func() (any, error) { return s.GetDatepicker() },
 		"ipLimitEnable":    func() (any, error) { return s.GetIpLimitEnable() },
 		"accessLogEnable":  func() (any, error) { return s.GetAccessLogEnable() },
+		"serverName":       func() (any, error) { return s.GetServerName() },
 		"webDomain":        func() (any, error) { return s.GetWebDomain() },
 		"subDomain":        func() (any, error) { return s.GetSubDomain() },
 		"devChannelEnable": func() (any, error) { return s.GetDevChannelEnable() },

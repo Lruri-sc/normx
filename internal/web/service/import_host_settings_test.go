@@ -15,6 +15,7 @@ func TestImportKeepsHostBoundSettings(t *testing.T) {
 	db := database.GetDB()
 
 	mine := map[string]string{
+		"serverName":            "this-host",
 		"webPort":               "8443",
 		"webCertFile":           "/etc/ssl/this-host.pem",
 		"webBasePath":           "/mine/",

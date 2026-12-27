@@ -1,7 +1,10 @@
 package controller
 
 import (
+	"encoding/json"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -12,11 +15,9 @@ import (
 func TestServePWAAssets(t *testing.T) {
 	oldDistFS := distFS
 	distFS = fstest.MapFS{
-		"dist/manifest.webmanifest": &fstest.MapFile{Data: []byte(`{"name":"3x-ui"}`)},
+		"dist/manifest.webmanifest": &fstest.MapFile{Data: []byte(`{"name":"Xray"}`)},
 		"dist/pwa-register.js":      &fstest.MapFile{Data: []byte("register")},
 		"dist/service-worker.js":    &fstest.MapFile{Data: []byte("worker")},
-		"dist/icons/3x-ui-192.png":  &fstest.MapFile{Data: []byte("icon-192")},
-		"dist/icons/3x-ui-512.png":  &fstest.MapFile{Data: []byte("icon-512")},
 	}
 	t.Cleanup(func() { distFS = oldDistFS })
 
@@ -26,7 +27,7 @@ func TestServePWAAssets(t *testing.T) {
 		contentType string
 		body        string
 	}{
-		{name: "manifest", handler: ServePWAManifest, contentType: "application/manifest+json; charset=utf-8", body: `{"name":"3x-ui"}`},
+		{name: "manifest", handler: ServePWAManifest, contentType: "application/manifest+json; charset=utf-8", body: `{"name":"Xray"}`},
 		{name: "registration", handler: ServePWARegister, contentType: "application/javascript; charset=utf-8", body: "register"},
 		{name: "worker", handler: ServePWAServiceWorker, contentType: "application/javascript; charset=utf-8", body: "worker"},
 	}
@@ -57,14 +58,14 @@ func TestServePWAAssets(t *testing.T) {
 func TestServePWAIconServesPNG(t *testing.T) {
 	oldDistFS := distFS
 	distFS = fstest.MapFS{
-		"dist/icons/3x-ui-192.png": &fstest.MapFile{Data: []byte("icon-192")},
+		"dist/icons/mark-192.png": &fstest.MapFile{Data: []byte("icon-192")},
 	}
 	t.Cleanup(func() { distFS = oldDistFS })
 
 	gin.SetMode(gin.TestMode)
 	response := httptest.NewRecorder()
 	context, _ := gin.CreateTestContext(response)
-	context.Params = gin.Params{{Key: "name", Value: "3x-ui-192.png"}}
+	context.Params = gin.Params{{Key: "name", Value: "mark-192.png"}}
 	ServePWAIcon(context)
 
 	if response.Code != 200 {
@@ -91,5 +92,38 @@ func TestServePWAIconRejectsUnknownName(t *testing.T) {
 
 	if response.Code != 404 {
 		t.Fatalf("status = %d, want 404", response.Code)
+	}
+}
+
+// A browser offers to install the panel only when every icon it was promised loads.
+func TestPWAManifestIconsAreServed(t *testing.T) {
+	const public = "../../../frontend/public"
+	raw, err := os.ReadFile(filepath.Join(public, "manifest.webmanifest"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest struct {
+		Icons []struct {
+			Src   string `json:"src"`
+			Sizes string `json:"sizes"`
+		} `json:"icons"`
+	}
+	if err := json.Unmarshal(raw, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	sizes := map[string]bool{}
+	for _, icon := range manifest.Icons {
+		sizes[icon.Sizes] = true
+		if _, ok := pwaAssets[icon.Src]; !ok {
+			t.Errorf("%s is in the manifest, but the panel answers 404 for it", icon.Src)
+		}
+		if _, err := os.Stat(filepath.Join(public, icon.Src)); err != nil {
+			t.Errorf("%s is in the manifest, but there is no such file: %v", icon.Src, err)
+		}
+	}
+	for _, need := range []string{"192x192", "512x512"} {
+		if !sizes[need] {
+			t.Errorf("Chrome will not install the panel without a %s icon", need)
+		}
 	}
 }

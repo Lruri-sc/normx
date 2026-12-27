@@ -17,9 +17,11 @@ _openapi:
         accepted on write.
       url: '#list-every-inbound-owned-by-the-authenticated-user-including-each-inbounds-clientstats-traffic-counters-settings-streamsettings-and-sniffing-are-returned-as-nested-json-objects-no-escaped-strings-legacy-callers-that-send-them-back-as-json-encoded-strings-are-still-accepted-on-write'
     - depth: 2
-      title: Check a disabled inbound move and return the endpoints, client count and
-        confirmation digest.
-      url: '#check-a-disabled-inbound-move-and-return-the-endpoints-client-count-and-confirmation-digest'
+      title: 'Check a disabled inbound move and return the endpoints, client count and
+        confirmation digest. When a node holds the move back, `obj` is an
+        InboundMoveBlock: the node, and whether it needs `https`, `enroll`,
+        `token`, `update` or `core`.'
+      url: '#check-a-disabled-inbound-move-and-return-the-endpoints-client-count-and-confirmation-digest-when-a-node-holds-the-move-back-obj-is-an-inboundmoveblock-the-node-and-whether-it-needs-https-enroll-token-update-or-core'
     - depth: 2
       title: Reserve an inbound using the confirmed preview digest. Destination ID
         zero selects the master.
@@ -39,8 +41,9 @@ _openapi:
       url: '#check-the-bound-participant-evidence-and-resume-a-move-when-the-uncertain-step-is-verified'
     - depth: 2
       title: Use the configured node-admin credential to enroll this panel as a move
-        coordinator on the selected node.
-      url: '#use-the-configured-node-admin-credential-to-enroll-this-panel-as-a-move-coordinator-on-the-selected-node'
+        coordinator on the selected node. Needed again after either panel
+        restarts.
+      url: '#use-the-configured-node-admin-credential-to-enroll-this-panel-as-a-move-coordinator-on-the-selected-node-needed-again-after-either-panel-restarts'
     - depth: 2
       title: Internal node protocol. Read the participant ID, incarnation, and
         protocol version.
@@ -220,9 +223,11 @@ _openapi:
           legacy callers that send them back as JSON-encoded strings are still
           accepted on write.
         id: list-every-inbound-owned-by-the-authenticated-user-including-each-inbounds-clientstats-traffic-counters-settings-streamsettings-and-sniffing-are-returned-as-nested-json-objects-no-escaped-strings-legacy-callers-that-send-them-back-as-json-encoded-strings-are-still-accepted-on-write
-      - content: Check a disabled inbound move and return the endpoints, client count
-          and confirmation digest.
-        id: check-a-disabled-inbound-move-and-return-the-endpoints-client-count-and-confirmation-digest
+      - content: 'Check a disabled inbound move and return the endpoints, client count
+          and confirmation digest. When a node holds the move back, `obj` is an
+          InboundMoveBlock: the node, and whether it needs `https`, `enroll`,
+          `token`, `update` or `core`.'
+        id: check-a-disabled-inbound-move-and-return-the-endpoints-client-count-and-confirmation-digest-when-a-node-holds-the-move-back-obj-is-an-inboundmoveblock-the-node-and-whether-it-needs-https-enroll-token-update-or-core
       - content: Reserve an inbound using the confirmed preview digest. Destination ID
           zero selects the master.
         id: reserve-an-inbound-using-the-confirmed-preview-digest-destination-id-zero-selects-the-master
@@ -236,8 +241,9 @@ _openapi:
           uncertain step is verified.
         id: check-the-bound-participant-evidence-and-resume-a-move-when-the-uncertain-step-is-verified
       - content: Use the configured node-admin credential to enroll this panel as a move
-          coordinator on the selected node.
-        id: use-the-configured-node-admin-credential-to-enroll-this-panel-as-a-move-coordinator-on-the-selected-node
+          coordinator on the selected node. Needed again after either panel
+          restarts.
+        id: use-the-configured-node-admin-credential-to-enroll-this-panel-as-a-move-coordinator-on-the-selected-node-needed-again-after-either-panel-restarts
       - content: Internal node protocol. Read the participant ID, incarnation, and
           protocol version.
         id: internal-node-protocol-read-the-participant-id-incarnation-and-protocol-version

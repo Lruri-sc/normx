@@ -61,6 +61,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "remarkTemplate": "",
     "restartXrayOnClientDepleted": null,
     "restartXrayOnClientDisable": false,
+    "serverName": "Tokyo",
     "sessionMaxAge": 1,
     "smtpCpu": 0,
     "smtpEnable": false,
@@ -288,6 +289,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "remarkTemplate": "",
     "restartXrayOnClientDepleted": null,
     "restartXrayOnClientDisable": false,
+    "serverName": "Tokyo",
     "sessionMaxAge": 1,
     "smtpCpu": 0,
     "smtpEnable": false,
@@ -1333,6 +1335,10 @@ export const EXAMPLES: Record<string, unknown> = {
     "peerOffset": 50,
     "totalPeers": 120
   },
+  "InboundMoveBlock": {
+    "needs": "enroll",
+    "nodeId": 2
+  },
   "InboundMovePreview": {
     "clientCount": 80,
     "inboundId": 42,
@@ -1527,6 +1533,7 @@ export const EXAMPLES: Record<string, unknown> = {
   "Msg": {
     "msg": "",
     "obj": null,
+    "reason": "",
     "success": false
   },
   "NetworkInterfaceOption": {
@@ -2049,39 +2056,6 @@ export const EXAMPLES: Record<string, unknown> = {
       }
     ]
   },
-  "Sponsor": {
-    "enable": true,
-    "from": "2026-10-01T00:00:00Z",
-    "id": "acme-2026-10",
-    "link": "https://acme.example/?utm_source=3x-ui",
-    "logo": "/sponsors/logo/acme.png",
-    "name": "Acme VPS",
-    "slots": [
-      ""
-    ],
-    "text": {},
-    "title": {},
-    "until": "2026-11-01T00:00:00Z"
-  },
-  "SponsorList": {
-    "contact": "https://t.me/example",
-    "sponsors": [
-      {
-        "enable": true,
-        "from": "2026-10-01T00:00:00Z",
-        "id": "acme-2026-10",
-        "link": "https://acme.example/?utm_source=3x-ui",
-        "logo": "/sponsors/logo/acme.png",
-        "name": "Acme VPS",
-        "slots": [
-          ""
-        ],
-        "text": {},
-        "title": {},
-        "until": "2026-11-01T00:00:00Z"
-      }
-    ]
-  },
   "Status": {
     "amneziawg": null,
     "appStats": null,
@@ -2222,6 +2196,9 @@ export const EXAMPLES: Record<string, unknown> = {
     "preSharedKey": "",
     "privateKey": "",
     "publicKey": ""
+  },
+  "XraySaved": {
+    "downloading": true
   },
   "subscriptionPayload": {
     "content": "c3Vic2NyaXB0aW9u"

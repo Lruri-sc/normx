@@ -100,6 +100,7 @@ export const AllSettingSchema = z.object({
   remarkTemplate: z.string(),
   restartXrayOnClientDepleted: z.boolean().nullable().optional(),
   restartXrayOnClientDisable: z.boolean(),
+  serverName: z.string(),
   sessionMaxAge: z.number().int().min(1).max(525600),
   smtpCpu: z.number().int().min(0).max(100),
   smtpEnable: z.boolean(),
@@ -329,6 +330,7 @@ export const AllSettingViewSchema = z.object({
   remarkTemplate: z.string(),
   restartXrayOnClientDepleted: z.boolean().nullable().optional(),
   restartXrayOnClientDisable: z.boolean(),
+  serverName: z.string(),
   sessionMaxAge: z.number().int().min(1).max(525600),
   smtpCpu: z.number().int().min(0).max(100),
   smtpEnable: z.boolean(),
@@ -1207,6 +1209,12 @@ export const InboundInfoPageSchema = z.object({
 });
 export type InboundInfoPage = z.infer<typeof InboundInfoPageSchema>;
 
+export const InboundMoveBlockSchema = z.object({
+  needs: z.string(),
+  nodeId: z.number().int(),
+});
+export type InboundMoveBlock = z.infer<typeof InboundMoveBlockSchema>;
+
 export const InboundMovePreviewSchema = z.object({
   clientCount: z.number().int(),
   inboundId: z.number().int(),
@@ -1402,6 +1410,7 @@ export type MixedProxyLinks = z.infer<typeof MixedProxyLinksSchema>;
 export const MsgSchema = z.object({
   msg: z.string(),
   obj: z.unknown(),
+  reason: z.string().optional(),
   success: z.boolean(),
 });
 export type Msg = z.infer<typeof MsgSchema>;
@@ -1870,26 +1879,6 @@ export const SharedRoutingSchema = z.object({
 });
 export type SharedRouting = z.infer<typeof SharedRoutingSchema>;
 
-export const SponsorSchema = z.object({
-  enable: z.boolean().nullable().optional(),
-  from: z.string().nullable().optional(),
-  id: z.string(),
-  link: z.string(),
-  logo: z.string().optional(),
-  name: z.string(),
-  slots: z.array(z.string()),
-  text: z.record(z.string(), z.string()),
-  title: z.record(z.string(), z.string()),
-  until: z.string(),
-});
-export type Sponsor = z.infer<typeof SponsorSchema>;
-
-export const SponsorListSchema = z.object({
-  contact: z.string().optional(),
-  sponsors: z.array(z.lazy(() => SponsorSchema)),
-});
-export type SponsorList = z.infer<typeof SponsorListSchema>;
-
 export const StatusSchema = z.object({
   amneziawg: z.unknown(),
   appStats: z.unknown(),
@@ -2018,6 +2007,11 @@ export const WireguardDeviceSchema = z.object({
   publicKey: z.string(),
 });
 export type WireguardDevice = z.infer<typeof WireguardDeviceSchema>;
+
+export const XraySavedSchema = z.object({
+  downloading: z.boolean(),
+});
+export type XraySaved = z.infer<typeof XraySavedSchema>;
 
 export const subscriptionPayloadSchema = z.object({
   content: z.string(),

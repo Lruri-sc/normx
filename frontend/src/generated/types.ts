@@ -74,6 +74,7 @@ export interface AllSetting {
   remarkTemplate: string;
   restartXrayOnClientDepleted?: boolean | null;
   restartXrayOnClientDisable: boolean;
+  serverName: string;
   sessionMaxAge: number;
   smtpCpu: number;
   smtpEnable: boolean;
@@ -302,6 +303,7 @@ export interface AllSettingView {
   remarkTemplate: string;
   restartXrayOnClientDepleted?: boolean | null;
   restartXrayOnClientDisable: boolean;
+  serverName: string;
   sessionMaxAge: number;
   smtpCpu: number;
   smtpEnable: boolean;
@@ -1115,6 +1117,11 @@ export interface InboundInfoPage {
   totalPeers: number;
 }
 
+export interface InboundMoveBlock {
+  needs: string;
+  nodeId: number;
+}
+
 export interface InboundMovePreview {
   clientCount: number;
   inboundId: number;
@@ -1292,6 +1299,7 @@ export interface MixedProxyLinks {
 export interface Msg {
   msg: string;
   obj: unknown;
+  reason?: string;
   success: boolean;
 }
 
@@ -1725,24 +1733,6 @@ export interface SharedRouting {
   rules: unknown;
 }
 
-export interface Sponsor {
-  enable?: boolean | null;
-  from?: string | null;
-  id: string;
-  link: string;
-  logo?: string;
-  name: string;
-  slots: string[];
-  text: Record<string, string>;
-  title: Record<string, string>;
-  until: string;
-}
-
-export interface SponsorList {
-  contact?: string;
-  sponsors: Sponsor[];
-}
-
 export interface Status {
   amneziawg: unknown;
   appStats: unknown;
@@ -1859,6 +1849,10 @@ export interface WireguardDevice {
   preSharedKey?: string;
   privateKey: string;
   publicKey: string;
+}
+
+export interface XraySaved {
+  downloading: boolean;
 }
 
 export interface subscriptionPayload {

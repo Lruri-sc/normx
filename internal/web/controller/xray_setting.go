@@ -19,6 +19,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/util/common"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/json_util"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/link"
+	"github.com/mhsanaei/3x-ui/v3/internal/web/entity"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service/integration"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service/outbound"
@@ -194,18 +195,33 @@ func (a *XraySettingController) openVPNPreflight(c *gin.Context) {
 // updateSetting updates the Xray configuration settings and applies them to
 // the running core right away — through the gRPC API when only inbounds,
 // outbounds or routing rules changed, with a process restart otherwise.
+// A template the core refuses is not kept.
 func (a *XraySettingController) updateSetting(c *gin.Context) {
-	xraySetting := c.PostForm("xraySetting")
-	if err := a.XraySettingService.SaveXraySetting(xraySetting); err != nil {
-		jsonMsg(c, I18nWeb(c, "pages.settings.toasts.modifySettings"), err)
-		return
-	}
+	answer := func(err error) { jsonMsg(c, I18nWeb(c, "pages.settings.toasts.modifySettings"), err) }
 	outboundTestUrl := c.PostForm("outboundTestUrl")
 	if outboundTestUrl == "" {
 		outboundTestUrl = "https://www.google.com/generate_204"
 	}
+	if _, err := service.SanitizeHTTPURL(outboundTestUrl); err != nil {
+		answer(err)
+		return
+	}
+	before, err := a.XraySettingService.StoredXrayDraft()
+	if err != nil {
+		answer(err)
+		return
+	}
+	if err := a.XraySettingService.SaveXraySetting(c.PostForm("xraySetting")); err != nil {
+		answer(err)
+		return
+	}
 	if err := a.SettingService.SetXrayOutboundTestUrl(outboundTestUrl); err != nil {
-		jsonMsg(c, I18nWeb(c, "pages.settings.toasts.modifySettings"), err)
+		answer(err)
+		return
+	}
+	saved, err := a.XraySettingService.StoredXrayDraft()
+	if err != nil {
+		answer(err)
 		return
 	}
 	// Only reconcile a running core; a manually stopped xray stays stopped.
@@ -213,15 +229,28 @@ func (a *XraySettingController) updateSetting(c *gin.Context) {
 		err := a.XrayService.RestartXray(false)
 		// The save did not fail: the core takes the config once its database is on disk.
 		if errors.Is(err, service.ErrGeofileDownloading) {
-			jsonMsg(c, I18nWeb(c, "pages.settings.toasts.geofileDownloading"), nil)
+			jsonMsgObj(c, I18nWeb(c, "pages.settings.toasts.geofileDownloading"), entity.XraySaved{Downloading: true}, nil)
 			return
 		}
 		if err != nil {
-			jsonMsg(c, I18nWeb(c, "pages.settings.toasts.modifySettings"), err)
+			a.undoRefused(before, saved)
+			answer(err)
 			return
 		}
 	}
-	jsonMsg(c, I18nWeb(c, "pages.settings.toasts.modifySettings"), nil)
+	answer(nil)
+}
+
+// undoRefused puts the working template back: the next start would load the refused one and
+// come up without a core.
+func (a *XraySettingController) undoRefused(before, refused service.XrayDraft) {
+	if err := a.XraySettingService.UndoXrayDraft(before, refused); err != nil {
+		logger.Error("the refused xray template is still saved:", err)
+		return
+	}
+	if err := a.XrayService.RestartXray(false); err != nil {
+		logger.Warning("xray did not take its previous template back:", err)
+	}
 }
 
 // getDefaultXrayConfig retrieves the default Xray configuration.
@@ -754,7 +783,7 @@ const sharedRoutingBodyLimit = 512 << 10
 func (a *XraySettingController) listMasterRouting(c *gin.Context) {
 	rows, err := a.MasterRoutingService.List()
 	if err != nil {
-		jsonMsg(c, I18nWeb(c, "get"), err)
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
 	jsonObj(c, rows, nil)

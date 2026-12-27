@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database/inboundmove"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/util/wirecodec"
 )
 
 const (
@@ -21,7 +23,26 @@ var (
 	ErrInboundMovePeerTLS         = errors.New("inbound moves require a verified HTTPS node connection")
 	ErrInboundMovePeerUnsupported = errors.New("inbound move peer does not expose the required protocol")
 	ErrInboundMovePeerNoReceipt   = errors.New("inbound move participant receipt is missing")
+	ErrInboundMovePeerEnrollment  = errors.New("inbound move peer has not agreed to moves with this panel")
+	ErrInboundMovePeerScope       = errors.New("inbound move peer does not accept moves from this API token")
+	ErrInboundMovePeerOccupied    = errors.New("inbound move peer already has this port, tag or a different user of the same name")
+	ErrInboundMovePeerStopped     = errors.New("inbound move peer does not have Xray running")
 )
+
+var inboundMoveRefusals = map[string]error{
+	wirecodec.MoveEnrollmentCode:  ErrInboundMovePeerEnrollment,
+	wirecodec.MoveScopeCode:       ErrInboundMovePeerScope,
+	wirecodec.MoveOccupiedCode:    ErrInboundMovePeerOccupied,
+	wirecodec.MoveCoreStoppedCode: ErrInboundMovePeerStopped,
+}
+
+func inboundMoveRefusal(err error) error {
+	var status *remoteHTTPError
+	if errors.As(err, &status) && inboundMoveRefusals[status.apiCode] != nil {
+		return fmt.Errorf("%w: %w", inboundMoveRefusals[status.apiCode], err)
+	}
+	return err
+}
 
 type InboundMovePeerIdentity struct {
 	Version     int    `json:"version"`
@@ -121,7 +142,7 @@ func (r *Remote) IdentifyInboundMovePeer(ctx context.Context) (InboundMovePeerId
 		if errors.As(err, &status) && (status.code == http.StatusNotFound || status.code == http.StatusMethodNotAllowed) {
 			return peer, ErrInboundMovePeerUnsupported
 		}
-		return peer, err
+		return peer, inboundMoveRefusal(err)
 	}
 	if env.pb != nil {
 		pbPeer := env.pb.GetMovePeerIdentity()
@@ -209,7 +230,7 @@ func (r *Remote) inboundMovePeerStatus(ctx context.Context, suffix string, req I
 		if errors.As(err, &statusErr) && statusErr.code == http.StatusPreconditionFailed {
 			return status, inboundmove.ErrSourceStateChanged
 		}
-		return status, err
+		return status, inboundMoveRefusal(err)
 	}
 	if env.pb != nil {
 		pbStatus := env.pb.GetMovePeerStatus()

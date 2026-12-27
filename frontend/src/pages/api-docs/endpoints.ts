@@ -220,7 +220,7 @@ export const sections: readonly Section[] = [
     id: 'authentication',
     title: 'Authentication',
     description:
-      'Two authentication modes are supported. UI sessions use a cookie set by the login endpoint. Programmatic clients (bots, scripts, remote panels) authenticate with a Bearer token taken from Settings → Security → API Token. Both work for every endpoint under /panel/api/*.',
+      'Two authentication modes are supported. UI sessions use a cookie set by the login endpoint. Programmatic clients (bots, scripts, remote panels) authenticate with a Bearer token taken from Settings → Developer → API tokens. Both work for every endpoint under /panel/api/*.',
     endpoints: [
       {
         method: 'POST',
@@ -257,14 +257,6 @@ export const sections: readonly Section[] = [
         security: [],
       },
       {
-        method: 'GET',
-        path: '/sponsors',
-        summary:
-          'Public. Active paid sponsor placements read from the project sponsors.json (cached for 1h); entries outside their from/until window are dropped. Logos are proxied by the panel at /sponsors/logo/{name}. Used by the login page and panel sponsor slots.',
-        responseSchema: 'SponsorList',
-        security: [],
-      },
-      {
         method: 'POST',
         path: '/getTwoFactorEnable',
         summary:
@@ -292,7 +284,7 @@ export const sections: readonly Section[] = [
         method: 'POST',
         path: '/panel/api/inbounds/move/:id/preview',
         summary:
-          'Check a disabled inbound move and return the endpoints, client count and confirmation digest.',
+          'Check a disabled inbound move and return the endpoints, client count and confirmation digest. When a node holds the move back, `obj` is an InboundMoveBlock: the node, and whether it needs `https`, `enroll`, `token`, `update` or `core`.',
         requestSchema: {
           type: 'object',
           required: ['destinationId'],
@@ -341,7 +333,7 @@ export const sections: readonly Section[] = [
         method: 'POST',
         path: '/panel/api/inbounds/move/enroll/:id',
         summary:
-          'Use the configured node-admin credential to enroll this panel as a move coordinator on the selected node.',
+          'Use the configured node-admin credential to enroll this panel as a move coordinator on the selected node. Needed again after either panel restarts.',
       },
       {
         method: 'GET',
@@ -3161,7 +3153,7 @@ export const sections: readonly Section[] = [
         method: 'POST',
         path: '/panel/api/mcp',
         summary:
-          'Stateless streamable-HTTP MCP endpoint (JSON-RPC 2.0). Exposes panel tools for inbounds, clients, server, Xray, nodes, hosts and settings; each tool call runs the matching /panel/api route with the caller’s credentials. Off by default: answers 404 until the MCP server is enabled under Settings → Security → API Token.',
+          'Stateless streamable-HTTP MCP endpoint (JSON-RPC 2.0). Exposes panel tools for inbounds, clients, server, Xray, nodes, hosts and settings; each tool call runs the matching /panel/api route with the caller’s credentials. Off by default: answers 404 until the MCP server is enabled under Settings → Developer.',
         params: [
           {
             name: 'toolsets',
@@ -3440,6 +3432,8 @@ export const sections: readonly Section[] = [
             optional: true,
           },
         ],
+        responseSchema: 'XraySaved',
+        responseSchemaNullable: true,
       },
       {
         method: 'POST',
@@ -4068,7 +4062,7 @@ export const sections: readonly Section[] = [
     id: 'sub-balancers',
     title: 'Subscription Balancers',
     description:
-      'Client-side balancers for the JSON subscription: each enabled balancer is emitted as one extra config document whose members are the proxy outbounds of the selected inbounds (routing.balancers + burstObservatory). Managed in Settings → Sub Balancers.',
+      'Client-side balancers for the JSON subscription: each enabled balancer is emitted as one extra config document whose members are the proxy outbounds of the selected inbounds (routing.balancers + burstObservatory). Managed in Settings → Subscription.',
     endpoints: [
       {
         method: 'GET',

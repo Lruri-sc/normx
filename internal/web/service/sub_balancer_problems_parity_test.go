@@ -1,7 +1,6 @@
 package service
 
 import (
-	"encoding/json"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -110,47 +109,40 @@ func subscriptionAllowlist(t *testing.T, path string) []string {
 	return protocols
 }
 
-// The form offers a fixed protocol list; the advisory must agree with it, or the
+// The page leaves out a fixed protocol list; the advisory must agree with it, or the
 // UI hides an inbound the diagnosis calls healthy (or offers one it calls broken).
-func TestJSONIncapableProtocolsMatchFormList(t *testing.T) {
+func TestJSONIncapableProtocolsMatchPageList(t *testing.T) {
 	_, thisFile, _, ok := runtime.Caller(0)
 	if !ok {
 		t.Fatal("cannot locate test file")
 	}
-	formPath := filepath.Join(filepath.Dir(thisFile), "..", "..", "..", "frontend", "src",
-		"pages", "settings", "SubBalancerFormModal.tsx")
-	source, err := os.ReadFile(formPath)
+	pagePath := filepath.Join(filepath.Dir(thisFile), "..", "..", "..", "frontend", "src",
+		"app", "pages", "settings", "mix.tsx")
+	source, err := os.ReadFile(pagePath)
 	if err != nil {
-		t.Fatalf("read %s: %v", formPath, err)
+		t.Fatalf("read %s: %v", pagePath, err)
 	}
-	block := regexp.MustCompile(`MULTI_CLIENT_PROTOCOLS\s*=\s*new Set\(\[([^\]]*)\]\)`).FindSubmatch(source)
+	block := regexp.MustCompile(`LEFT_OUT\s*=\s*new Set\(\[([^\]]*)\]\)`).FindSubmatch(source)
 	if block == nil {
-		t.Fatalf("MULTI_CLIENT_PROTOCOLS not found in %s", formPath)
+		t.Fatalf("LEFT_OUT not found in %s", pagePath)
 	}
-	offered := map[string]bool{}
+	leftOut := map[string]bool{}
 	for _, m := range regexp.MustCompile(`'([a-z0-9]+)'`).FindAllSubmatch(block[1], -1) {
-		offered[string(m[1])] = true
-	}
-	if len(offered) == 0 {
-		t.Fatal("parsed no protocols from the form list")
+		leftOut[string(m[1])] = true
 	}
 
 	allowlist := subscriptionAllowlist(t, filepath.Join(filepath.Dir(thisFile), "..", "..", "sub", "service.go"))
 	for _, protocol := range allowlist {
-		offeredByForm := offered[protocol]
-		listedByUs := false
-		if _, ok := jsonIncapableProtocols[protocol]; ok {
-			listedByUs = true
-		}
-		if offeredByForm == listedByUs {
-			t.Errorf("protocol %q: form offers=%v, advisory lists incapable=%v — they must be opposites",
-				protocol, offeredByForm, listedByUs)
+		_, incapable := jsonIncapableProtocols[protocol]
+		if leftOut[protocol] != incapable {
+			t.Errorf("protocol %q: page leaves it out=%v, advisory lists incapable=%v — they must agree",
+				protocol, leftOut[protocol], incapable)
 		}
 	}
 }
 
-// Every Go problem code must be in the frontend enum (or Zod drops the list
-// response) and in en-US translations (the tooltip renders the raw key otherwise).
+// Every Go problem code must be in the frontend enum, or Zod drops the list response.
+// The page switches over that enum exhaustively, so tsc catches one without words.
 func TestSubBalancerProblemCodesMatchContract(t *testing.T) {
 	_, thisFile, _, ok := runtime.Caller(0)
 	if !ok {
@@ -177,29 +169,9 @@ func TestSubBalancerProblemCodesMatchContract(t *testing.T) {
 		frontendCodes[string(m[1])] = true
 	}
 
-	raw, err := os.ReadFile(filepath.Join(repoRoot, "internal", "web", "translation", "en-US.json"))
-	if err != nil {
-		t.Fatalf("read en-US: %v", err)
-	}
-	var en struct {
-		Pages struct {
-			Settings struct {
-				SubBalancers struct {
-					Problem map[string]string `json:"problem"`
-				} `json:"subBalancers"`
-			} `json:"settings"`
-		} `json:"pages"`
-	}
-	if err := json.Unmarshal(raw, &en); err != nil {
-		t.Fatalf("parse en-US: %v", err)
-	}
-
 	for _, code := range goCodes {
 		if !frontendCodes[code] {
 			t.Errorf("problem code %q missing from SubBalancerProblemCodeSchema", code)
-		}
-		if en.Pages.Settings.SubBalancers.Problem[code] == "" {
-			t.Errorf("problem code %q missing from en-US pages.settings.subBalancers.problem", code)
 		}
 	}
 }

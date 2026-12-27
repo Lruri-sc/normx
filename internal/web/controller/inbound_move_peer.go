@@ -53,7 +53,7 @@ func isMovePeerScope(scope string) bool {
 
 func checkInboundMovePeerAuth(c *gin.Context) {
 	if !c.GetBool("api_authed") || !isMovePeerScope(c.GetString("api_token_scope")) {
-		c.AbortWithStatus(http.StatusForbidden)
+		refuseMovePeerScope(c)
 		return
 	}
 	if tls := c.Request.TLS; tls != nil && len(tls.VerifiedChains) > 0 && len(tls.VerifiedChains[0]) > 0 {
@@ -120,7 +120,7 @@ func (a *APIController) checkInboundMovePeer(c *gin.Context) {
 
 func (a *APIController) enrollInboundMovePeer(c *gin.Context) {
 	if c.GetString("api_token_scope") != model.ApiScopeNodeAdmin {
-		c.AbortWithStatus(http.StatusForbidden)
+		refuseMovePeerScope(c)
 		return
 	}
 	a.serveInboundMovePeer(c, "enroll")
@@ -338,23 +338,42 @@ func parseMoveStepPayload(req runtime.InboundMovePeerRequest) (*service.MoveStag
 }
 
 func writeMovePeerError(c *gin.Context, err error) {
-	code, message := http.StatusInternalServerError, "inbound move participant error"
+	status, code, message := http.StatusInternalServerError, "", "inbound move participant error"
 	switch {
 	case errors.Is(err, inboundmove.ErrSourceStateChanged):
-		code, message = http.StatusPreconditionFailed, "inbound move source no longer matches the preview"
+		status, message = http.StatusPreconditionFailed, "inbound move source no longer matches the preview"
 	case errors.Is(err, inboundmove.ErrInvalidPlan):
-		code, message = http.StatusBadRequest, "invalid inbound move request"
+		status, message = http.StatusBadRequest, "invalid inbound move request"
 	case errors.Is(err, inboundmove.ErrIdentityMismatch):
-		code, message = http.StatusForbidden, "inbound move binding rejected"
-	case errors.Is(err, inboundmove.ErrPeerRecovery), errors.Is(err, inboundmove.ErrReserved), errors.Is(err, inboundmove.ErrStaleEpoch),
-		errors.Is(err, inboundmove.ErrInvalidPhase), errors.Is(err, inboundmove.ErrActionUncertain), errors.Is(err, service.ErrMoveDestinationConflict):
-		code, message = http.StatusConflict, "inbound move requires reconciliation"
+		status, message = http.StatusForbidden, "inbound move binding rejected"
+	case errors.Is(err, inboundmove.ErrPeerRecovery):
+		status, code, message = http.StatusConflict, wirecodec.MoveEnrollmentCode, "inbound move peer is not enrolled"
+	case errors.Is(err, service.ErrMoveDestinationConflict):
+		status, code, message = http.StatusConflict, wirecodec.MoveOccupiedCode, "inbound move destination is occupied"
+	case errors.Is(err, service.ErrXrayNotRunning):
+		status, code, message = http.StatusConflict, wirecodec.MoveCoreStoppedCode, "Xray is not running"
+	case errors.Is(err, inboundmove.ErrReserved), errors.Is(err, inboundmove.ErrStaleEpoch),
+		errors.Is(err, inboundmove.ErrInvalidPhase), errors.Is(err, inboundmove.ErrActionUncertain):
+		status, message = http.StatusConflict, "inbound move requires reconciliation"
 	case errors.Is(err, gorm.ErrRecordNotFound):
-		code, message = http.StatusNotFound, "inbound move receipt not found"
+		status, message = http.StatusNotFound, "inbound move receipt not found"
 	}
+	refuseMovePeer(c, status, code, message)
+}
+
+func refuseMovePeerScope(c *gin.Context) {
+	c.Abort()
+	refuseMovePeer(c, http.StatusForbidden, wirecodec.MoveScopeCode, "API token does not cover inbound moves")
+}
+
+func refuseMovePeer(c *gin.Context, status int, code, message string) {
 	if wantsProtobufResponse(c) {
-		writeProtoEnvelope(c, code, &nodepb.Envelope{Success: false, Msg: message})
+		writeProtoEnvelope(c, status, &nodepb.Envelope{Success: false, Msg: message, Code: code})
 		return
 	}
-	c.JSON(code, gin.H{"success": false, "msg": message})
+	body := gin.H{"success": false, "msg": message}
+	if code != "" {
+		body["code"] = code
+	}
+	c.JSON(status, body)
 }

@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/netip"
 	"path/filepath"
 	"slices"
@@ -73,6 +74,34 @@ func (s *XraySettingService) SaveXraySetting(newXraySettings string) error {
 		}
 	}
 	return s.saveEditedTemplate(newXraySettings)
+}
+
+// XrayDraft is what one save of the Xray page replaces, exactly as it is stored.
+type XrayDraft struct {
+	Template string
+	TestURL  string
+}
+
+func (s *XraySettingService) StoredXrayDraft() (XrayDraft, error) {
+	template, templateErr := s.GetXrayConfigTemplate()
+	testURL, urlErr := s.GetXrayOutboundTestUrl()
+	return XrayDraft{Template: template, TestURL: testURL}, errors.Join(templateErr, urlErr)
+}
+
+// UndoXrayDraft puts `before` back in place of `refused`. A part something else has written
+// since, such as an address rotation, keeps that newer value.
+func (s *XraySettingService) UndoXrayDraft(before, refused XrayDraft) error {
+	now, err := s.StoredXrayDraft()
+	if err != nil {
+		return err
+	}
+	if now.Template == refused.Template {
+		err = s.saveSetting("xrayTemplateConfig", before.Template)
+	}
+	if now.TestURL == refused.TestURL {
+		err = errors.Join(err, s.saveSetting("xrayOutboundTestUrl", before.TestURL))
+	}
+	return err
 }
 
 // saveEditedTemplate stores a stored template after the panel's own edit of it. It lets a broken

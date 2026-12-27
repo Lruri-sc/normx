@@ -11,6 +11,8 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database/inboundmove"
+	"github.com/mhsanaei/3x-ui/v3/internal/web/entity"
+	"github.com/mhsanaei/3x-ui/v3/internal/web/runtime"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/session"
 )
@@ -126,10 +128,12 @@ func writeMoveRequestError(c *gin.Context, err error) {
 		code, key = http.StatusBadRequest, "pages.inbounds.move.invalid"
 	case errors.Is(err, gorm.ErrRecordNotFound):
 		code = http.StatusNotFound
-	case errors.Is(err, service.ErrMoveDependencies), errors.Is(err, service.ErrMoveDestinationConflict):
+	case errors.Is(err, service.ErrMoveDependencies), errors.Is(err, service.ErrMoveDestinationConflict),
+		errors.Is(err, runtime.ErrInboundMovePeerOccupied):
 		key = "pages.inbounds.move.conflict"
 	case errors.Is(err, inboundmove.ErrReserved), errors.Is(err, inboundmove.ErrIdentityMismatch), errors.Is(err, inboundmove.ErrSourceStateChanged):
 		key = "pages.inbounds.move.changed"
 	}
-	c.JSON(code, gin.H{"success": false, "msg": I18nWeb(c, key)})
+	reason, block := service.ExplainInboundMoveRefusal(err)
+	c.JSON(code, entity.Msg{Msg: I18nWeb(c, key), Reason: reason, Obj: block})
 }

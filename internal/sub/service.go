@@ -123,6 +123,9 @@ type SubService struct {
 	linkFilter     *subLinkFilter
 	omittedOwners  []string
 	advertisedHost string
+	// firstUseTerm is how many ms everyone may connect for while nobody's time has started.
+	// The date an app is given for that is made up, and would move every day on the page.
+	firstUseTerm int64
 	// ctx is non-nil only on request-local copies that carry a cancellable deadline.
 	ctx context.Context
 	// strictDownload rejects partial output when the shared render budget is exhausted.
@@ -273,6 +276,7 @@ func (s *SubService) prepareForRequest(host string) error {
 	s.rendered = 0
 	s.linkFilter = nil
 	s.omittedOwners = nil
+	s.firstUseTerm = 0
 	s.wireguardDeviceSelected = false
 	s.hostsFirst = settings.HostSortMode == "hosts-first"
 	if err := s.loadNodes(); err != nil {
@@ -1003,6 +1007,7 @@ func (s *SubService) AggregateTrafficByEmails(emails []string) (xray.ClientTraff
 
 	now := time.Now().UnixMilli()
 	first := true
+	var term int64
 	for _, ct := range rows {
 		if ct.LastOnline > lastOnline {
 			lastOnline = ct.LastOnline
@@ -1026,6 +1031,7 @@ func (s *SubService) AggregateTrafficByEmails(emails []string) (xray.ClientTraff
 			agg.Total = total
 			agg.ExpiryTime = subscriptionExpiryFromClient(now, expiry)
 			agg.ResetDay = resetDay
+			term = expiry
 			first = false
 			continue
 		}
@@ -1043,7 +1049,11 @@ func (s *SubService) AggregateTrafficByEmails(emails []string) (xray.ClientTraff
 		if normalized != agg.ExpiryTime {
 			agg.ExpiryTime = 0
 		}
+		if expiry != term {
+			term = 0
+		}
 	}
+	s.firstUseTerm = max(-term, 0)
 	return agg, lastOnline
 }
 
@@ -3689,6 +3699,7 @@ type PageData struct {
 	Used          string
 	Remained      string
 	Expire        int64
+	FirstUseTerm  int64
 	LastOnline    int64
 	Datepicker    string
 	DownloadByte  int64
@@ -3883,6 +3894,7 @@ func (s *SubService) BuildPageData(subId string, hostHeader string, traffic xray
 		Used:          used,
 		Remained:      remained,
 		Expire:        traffic.ExpiryTime / 1000,
+		FirstUseTerm:  s.firstUseTerm / 1000,
 		LastOnline:    lastOnline,
 		Datepicker:    datepicker,
 		DownloadByte:  traffic.Down,
