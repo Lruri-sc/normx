@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for taking the time to contribute to 3x-ui. This guide gets a development panel running locally and explains the conventions the project follows so changes land cleanly.
+This guide gets a development panel running locally and explains the conventions this project follows. Normx is based on 3x-ui, so the Go module, the `x-ui` command and most backend names are still those of 3x-ui.
 
 ## Prerequisites
 
@@ -50,8 +50,8 @@ Cross-building the Linux SQLite target from Windows (or vice versa) requires a s
 ## First-time setup
 
 ```bash
-git clone https://github.com/MHSanaei/3x-ui.git
-cd 3x-ui
+git clone https://github.com/Lruri-sc/normx.git
+cd normx
 
 cp .env.example .env
 
@@ -59,10 +59,7 @@ mkdir x-ui
 
 go mod download
 
-cd frontend
-npm install
-npm run build
-cd ..
+(cd frontend && npm ci && npm run build)
 ```
 
 `.env.example` ships with defaults that keep the database, logs, and xray binary inside the local `x-ui/` folder so nothing escapes the project directory:
@@ -133,98 +130,24 @@ The repo checks in two VS Code launch profiles in `.vscode/launch.json`: **Run 3
 
 ## Working on the frontend
 
-The panel UI is a **React 19 + Ant Design 6 + TypeScript** app under `frontend/`, built with Vite 8. The sections below cover the architecture, the conventions, and the two dev workflows.
-
-### Architecture
-
-The frontend ships **three Vite bundles**, each emitted into `internal/web/dist/` and embedded into the Go binary at compile time via `embed.FS`:
-
-- **`index.html`** — the admin panel, a **single-page app**. `src/main.tsx` mounts a `react-router` `createBrowserRouter` (see `src/routes.tsx`) under the `/panel` basename; every route (`/panel`, `/panel/inbounds`, `/panel/clients`, `/panel/groups`, `/panel/nodes`, `/panel/settings`, `/panel/xray`, `/panel/api-docs`) is lazy-loaded inside a shared `PanelLayout` (sidebar + header + `<Outlet>`).
-- **`login.html`** — the login + 2FA screen (`src/entries/login.tsx`), a standalone bundle.
-- **`subpage.html`** — the public subscription viewer (`src/entries/subpage.tsx`), a standalone bundle.
-
-Panel navigation happens client-side through React Router, and per-route code is lazy-split so the initial panel load stays small. `login` and `subpage` stay separate documents because they are reached without an authenticated panel session.
-
-### State and data flow
-
-- **Server state via TanStack Query.** API reads go through `@tanstack/react-query` (`QueryProvider` in `src/main.tsx`, keys in `src/api/queryKeys.ts`); responses are cached and invalidated on mutation rather than blindly re-fetched, and WebSocket pushes feed back into the cache via `src/api/websocketBridge.ts`.
-- **Local UI state stays in the page** (`useState`); shared concerns go through contexts and hooks in `src/hooks/` (`useTheme`, `useWebSocket`, `useClients`, `useDatepicker`, …). Prefer extending an existing hook over introducing a new global.
-- **Zod is the single source of truth.** Schemas in `src/schemas/` define the xray config model; every API response is parsed through them, every form field validates against them, and TypeScript types are inferred with `z.infer` — never hand-written. Go-side types are mirrored into `src/generated/` by `npm run gen:zod` (do not hand-edit that folder).
-- **xray domain logic** — link generation, protocol defaults, form ⇄ wire adapters — lives as pure functions in `src/lib/xray/`. `src/models/` keeps only thin legacy types still being migrated onto schemas.
-- **HTTP** goes through `HttpUtil` in `src/utils/index.ts`, a thin `fetch` wrapper that handles CSRF, response toasts, and a `silent: true` opt-out for bulk operations that would otherwise spam toasts. The `fetch` setup itself (base path, CSRF, 401/403 handling) lives in `src/api/http-init.ts`.
-
-### i18n
-
-Locale strings live in `internal/web/translation/<locale>.json`, **not** under `frontend/`. The Go binary embeds the same JSON and serves it to both backend templates and `react-i18next` (initialized in `src/i18n/react.ts`). When a new English key is added it must also land in **every** non-English locale — missing keys do not break the build, they just render the raw key in the UI.
-
-### Dev workflows
+The interface is a **React 19 + TypeScript** app under `frontend/`, built with Vite 8. How it is laid out, how it is made and how to add a page is in [`frontend/README.md`](frontend/README.md).
 
 | Goal | Command |
 |------|---------|
-| Iterate on UI changes with HMR | `cd frontend && npm run dev` (Vite on `:5173`, proxies `/panel/*` and the WebSocket to the Go panel on `:2053`). Start the Go panel first. |
-| Verify what end users actually see | `cd frontend && npm run build`, then `go run .`. The Go binary serves the built bundle — embedded in release mode, off disk in debug mode. |
-| Develop/preview a reusable component in isolation | `cd frontend && npm run storybook` (Storybook workbench + autodocs on `:6006`). |
+| Change the interface with hot reload | `cd frontend && npm run dev`, then open `http://localhost:5173`. Start the Go panel first. |
+| See what users will see | `cd frontend && npm run build`, then restart `go run .` |
 
-The Vite dev proxy serves the admin SPA for any `/panel/*` URL — `bypassMigratedRoute` in `vite.config.js` rewrites those requests to `index.html` and lets React Router take over — while forwarding `/panel/api/*`, `/panel/api/setting/*`, `/panel/api/xray/*`, and the WebSocket to the Go panel. Because routing is now client-side, new panel routes need no proxy or allowlist changes.
+> **Restart after a build.** With `XUI_DEBUG=true` the panel serves its HTML from the binary, as it was at the last `go run`, but JS and CSS from disk. After `npm run build` without a restart, the old HTML asks for files that are gone and the page stays blank.
 
-> **`XUI_DEBUG=true` gotcha** — in debug mode the panel serves HTML from the embedded FS (frozen at the last `go build` / `go run`) but JS/CSS off disk. Re-running `npm run build` without restarting Go leaves the embedded HTML pointing at the *old* hashed asset names, producing a blank page with 404s in the console. Always restart `go run .` after a frontend rebuild.
+What matters most in a change:
 
-### Adding a new page
-
-Most new screens are **admin-panel routes** and need no new HTML or Vite entry:
-
-1. Create the page component under `src/pages/<page>/<Page>.tsx` (kebab-case folder, PascalCase component).
-2. Register it in `src/routes.tsx` under the `/panel` tree (lazy-import it like the others).
-3. Add a sidebar link in `src/layouts/AppSidebar.tsx` if it should be reachable from the nav.
-
-Only a genuinely **standalone bundle** (like `login` or `subpage`, reachable without the panel shell) needs the full entry treatment: add `frontend/<page>.html`, a `src/entries/<page>.tsx` bootstrap, register it in `rollupOptions.input` inside `vite.config.js`, and wire a Go controller route that calls `serveDistPage(c, "<page>.html")` to serve the embedded HTML in production.
-
-### Conventions
-
-- **TypeScript strict mode** — all new code in `.ts` / `.tsx`. Run `npm run typecheck` (`tsc --noEmit`) before pushing. The path alias `@/*` resolves to `src/*`.
-- **Ant Design 6** is the only UI kit — no Tailwind, no shadcn. A previous attempt to migrate was rolled back. Small, targeted UX tweaks beat sweeping rewrites; raise broader visual changes for discussion before implementing.
-- **Function components + hooks** everywhere. No class components.
-- **Comments in committed Go/TS/TSX: 2 lines MAX per comment block**, spent on the *why* a name cannot hold — an invariant, an issue number, a non-obvious constraint. Names should carry the meaning; rename rather than annotate. Compiler and tool directives (`//go:build`, `//go:generate`, `//nolint:`) are exempt, and HTML `<!-- ... -->` is fine for template structure.
-- **Persian and Arabic users are first-class.** When writing Persian text in toasts or labels, isolate code identifiers on their own lines so RTL reading flows. The panel and login use the standard layout for every language. The subscription page sets its own direction, and the Jalali date picker keeps its RTL support.
-- **Schemas over `any`.** New config shapes go in `src/schemas/`; oxlint's `typescript/no-explicit-any` is an error and production schemas use no `.loose()`. Validate form fields with `rules={{ validate: rhfZodValidate(Schema.shape.field) }}` rather than inline `z.string()` in rules.
-- **Document new endpoints.** Every new `g.POST`/`g.GET` in `internal/web/controller/` needs a matching entry in `src/pages/api-docs/endpoints.ts` — it drives both the in-panel API docs and the generated OpenAPI/Zod (`npm run gen:api` / `gen:zod`).
-- **Do not break link generation.** The panel shows the share links the subscription generator in `internal/sub/` renders (`/panel/api/clients/subLinks/:subId`, `/panel/api/clients/links/:email`, `/panel/api/inbounds/allLinks`); `src/lib/xray/inbound-link.ts` only builds the WireGuard and AmneziaWG peer links and configs of the inbounds page. Pasted links are imported on the server only, by `internal/util/link/` (`/panel/api/xray/parseOutboundLink`), whose `testdata/import/` fixtures the outbound form tests read too. Run `npm run test` after any change to URL generation, defaults, or TLS/Reality handling, regenerate snapshots (`npx vitest run -u`) only for intentional changes, and exercise the **inbounds page** and the **clients page** after a link change.
-- **Vite is pinned to an exact version** (no `^`) in `frontend/package.json` — read the live version there rather than trusting a number quoted here — so local, CI, and release builds resolve identically. Bump it deliberately and verify both `npm run dev` and `npm run build` afterward.
-- **Reusable components are documented in Storybook.** When you add or change a component in `frontend/src/components/`, add or update its co-located `<Component>.stories.tsx` (`tags: ['autodocs']`), documenting props via `argTypes` / `parameters.docs` string metadata rather than JSDoc. CI compile-checks every story via `npm run build-storybook` and runs each story as a headless-browser test via `@storybook/addon-vitest` (`npm run test`, needs `npx playwright install chromium`); run `npm run storybook` to preview locally.
-
-### Project layout
-
-```
-frontend/
-├── index.html             — admin panel SPA entry
-├── login.html             — login + 2FA entry
-├── subpage.html           — public subscription viewer entry
-├── tsconfig.json          — strict, jsx: "react-jsx", paths "@/*" → "src/*"
-├── .oxlintrc.json         — oxlint config (typescript + react-hooks + jsx-a11y)
-├── tools/oxlint/          — input-number-guard.mjs (#6121/#6127 guard as a JS plugin)
-├── vite.config.js
-├── vitest.config.ts
-├── scripts/               — build-openapi.mjs (endpoints.ts → openapi.json)
-└── src/
-    ├── main.tsx           — admin SPA bootstrap (router + providers)
-    ├── routes.tsx         — react-router routes mounted under /panel
-    ├── entries/           — bootstrap for the standalone bundles (login, subpage)
-    ├── layouts/           — PanelLayout + AppSidebar
-    ├── pages/             — one folder per route (index, inbounds, clients, groups, nodes, settings, xray, api-docs) plus login, sub
-    ├── components/        — cross-page React components
-    ├── hooks/             — reusable hooks (useTheme, useWebSocket, useClients, useDatepicker, …)
-    ├── api/               — fetch client + CSRF handling, TanStack Query provider/keys, WebSocket client
-    ├── i18n/              — react-i18next bootstrap (JSON lives in internal/web/translation/)
-    ├── lib/xray/          — pure xray logic: link generation, defaults, form ⇄ wire adapters
-    ├── schemas/           — Zod source of truth for the xray config model
-    ├── generated/         — code-generated Zod + TS types from Go (do not hand-edit)
-    ├── models/            — thin legacy types still being migrated
-    ├── styles/            — shared CSS (page-cards, …)
-    ├── test/              — Vitest specs + golden fixtures
-    └── utils/             — HttpUtil, ClipboardManager, SizeFormatter, …
-```
-
-For deeper notes on the frontend toolchain see [`frontend/README.md`](frontend/README.md).
+- **Every string is written in Chinese and English**, side by side in the code. The JSON files in `internal/web/translation/` are for what the server itself says: bots, e-mails and logs.
+- **No dialogs, no overlays.** A choice unfolds in place, and anything bigger is a page with an address.
+- **Zod schemas are the source of truth.** Types are inferred from them. `src/generated/` comes from Go and is never edited by hand.
+- **Document new endpoints.** Every new `g.POST`/`g.GET` in `internal/web/controller/` needs an entry in `src/pages/api-docs/endpoints.ts`, then `npm run gen`.
+- **Do not break link generation.** Share links are rendered on the server by `internal/sub/`; `src/lib/xray/inbound-link.ts` only builds the WireGuard and AmneziaWG links and configs. Pasted links are read on the server too, by `internal/util/link/`, whose `testdata/import/` fixtures the frontend tests read as well. Run `npm test` after any change there.
+- **Vite is pinned to an exact version** in `frontend/package.json`, so local, CI and release builds are the same. Bump it deliberately and check both `npm run dev` and `npm run build`.
+- **Comments are two lines at most**, spent on the why that a name cannot hold.
 
 ## Project layout
 
@@ -232,7 +155,7 @@ For deeper notes on the frontend toolchain see [`frontend/README.md`](frontend/R
 |------|----------|
 | `main.go` | Process entry point, CLI subcommands, signal handling |
 | `internal/web/` | Gin HTTP server, controllers, services, embedded frontend assets |
-| `frontend/` | React + Ant Design 6 + TypeScript source for the panel UI |
+| `frontend/` | React + TypeScript source of the interface |
 | `internal/database/` | GORM models, migrations, seeders (SQLite / PostgreSQL) |
 | `internal/xray/` | Xray-core process lifecycle and gRPC API client |
 | `internal/sub/` | Subscription endpoints (raw, JSON, Clash) |
@@ -264,7 +187,7 @@ Tests live next to the code (`foo.go` ↔ `foo_test.go`); frontend specs and gol
 | Coverage gaps | `go test -coverprofile=cov.out ./<pkg>/... && go tool cover -func=cov.out` |
 | Fuzz a parser briefly | `go test -run '^$' -fuzz 'FuzzName$' -fuzztime=30s ./<pkg>/...` |
 
-Frontend: `cd frontend && npm run test` (vitest), or `npm run test -- --coverage`.
+Frontend: `cd frontend && npm test` (Vitest), or `npm test -- --coverage`.
 
 Shell regression tests that exercise installer scripts require `bash`, `jq`, `tar`, `sha256sum`, and `awk`; they skip explicitly when a required tool is missing.
 
@@ -284,11 +207,11 @@ gremlins unleash -E 'server\.go|xray\.go|inbound\.go|client_bulk\.go|inbound_tra
 
 Treat each survivor as one of: a weak test (strengthen it), dead code (remove it), or an equivalent mutant (unkillable — leave it). Don't write a test purely to kill a mutant if it doesn't reflect real behavior.
 
-CI runs this for you nightly (and on demand) via `.github/workflows/mutation.yml` — scoped per package, results uploaded as artifacts. It is **informational**, not a gate (no thresholds), so check the reports when hardening a suite rather than waiting for a red build.
+`.github/workflows/mutation.yml` runs this on demand, scoped per package, with the results uploaded as artifacts. It is **informational**, not a gate (no thresholds).
 
 ### CI
 
-`.github/workflows/ci.yml` runs per PR: `go-test` (with `-shuffle -count=1`), a `race` job (`-race -shuffle -count=1`), a `fuzz-smoke` job on the critical parsers, and the frontend `typecheck`/`lint`/`format:check`/`test`/`build`/`build-storybook`. Snapshots are regression guards — regenerate them (`npx vitest run -u`) only for intentional output changes, never to make a red test green.
+`.github/workflows/ci.yml` runs per PR: `go-test` (with `-shuffle -count=1`), a `race` job (`-race -shuffle -count=1`), a `fuzz-smoke` job on the critical parsers, and the frontend `lint`/`format:check`/`typecheck`/`test`/`build`. Snapshots are regression guards — regenerate them (`npx vitest run -u`) only for intentional output changes, never to make a red test green.
 
 ## Sending a pull request
 
@@ -297,7 +220,7 @@ CI runs this for you nightly (and on demand) via `.github/workflows/mutation.yml
 3. Run the relevant checks before pushing:
    - `go build ./...`
    - `go test ./...` (when Go code changed)
-   - `cd frontend && npm run typecheck && npm run lint && npm run format:check && npm run test && npm run build && npm run build-storybook` (when the frontend changed; CI runs this same set on every PR via `.github/workflows/ci.yml`)
+   - `cd frontend && npm run typecheck && npm run lint && npm run format:check && npm test && npm run build` (when the frontend changed; CI runs the same set on every PR)
 4. Commit messages follow the existing pattern in `git log` — `<area>: short imperative summary`, then a body explaining the *why*. Conventional-commit prefixes (`feat`, `fix`, `refactor`, `chore`, `style`, `docs`) are encouraged.
 5. Open the PR against `main` with a brief description of what changed and how to test it.
 
@@ -323,6 +246,4 @@ must match the override, for example `XUI_PORT: "8080"` with `ports: ["8080:8080
 
 ## Issues
 
-- Bug reports and feature requests: [GitHub Issues](https://github.com/MHSanaei/3x-ui/issues)
-
-Before filing a bug, include the OS, Go version, panel version (`/panel/api/server/status` or the dashboard footer), and the relevant excerpt from `x-ui/3xui.log`.
+Bug reports and feature requests go to [this repository's issues](https://github.com/Lruri-sc/normx/issues), in Chinese or English. Include the OS, the panel version (Overview page, under Panel) and the relevant lines of `3xui.log`. Security problems are reported in private, see [`SECURITY.md`](SECURITY.md).

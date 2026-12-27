@@ -1,7 +1,9 @@
 # CLAUDE.md
 
-Operational guide for AI agents working in this repo. Long-form human docs:
-`CONTRIBUTING.md` (setup, testing philosophy) and `frontend/README.md`.
+Operational guide for AI agents working in this repo. Normx is a modified 3x-ui
+with its own interface; the Go module path, the `x-ui` command, `/etc/x-ui` and
+the `XUI_*` variables keep their names, so do not rename them. Long-form human
+docs: `CONTRIBUTING.md` (setup, testing philosophy) and `frontend/README.md`.
 Read those before large changes. This file is the short, must-follow version.
 For a deep navigation map (request lifecycle, cron-job table, symptom → file
 index, layering rules), read `docs/architecture.md` on demand — do not guess
@@ -27,8 +29,9 @@ file locations when it can answer in one hop.
 - Storage: SQLite by default (`/etc/x-ui/x-ui.db` on Linux; the executable dir on
   Windows), PostgreSQL optional (`XUI_DB_TYPE` / `XUI_DB_DSN`). The CGo SQLite
   driver (`mattn/go-sqlite3`) needs a C compiler — `CGO_ENABLED=0` builds fail.
-- Frontend: React 19 + Ant Design 6 + Vite 8 + TypeScript in `frontend/`,
-  built into `internal/web/dist/` (gitignored) and embedded via `embed.FS`.
+- Frontend: React 19 + React Aria (unstyled) + Vite 8 + TypeScript in
+  `frontend/`, built into `internal/web/dist/` (gitignored) and embedded via
+  `embed.FS`.
 
 ## Repo map
 - `main.go` — entry point + `x-ui` CLI (run, migrate, migrate-db, encrypt-tokens, setting, cert).
@@ -73,7 +76,8 @@ file locations when it can answer in one hop.
     One file per toolset (`tools_<set>.go`, `?toolsets=` filter); every tool
     needs a `toolCase`, or `TestToolsHitDocumentedRoutes` fails. Niche routes
     stay reachable through `call_api` instead of getting their own tool.
-  - `locale/` + `translation/` — i18n, 14 embedded locale JSON files.
+  - `locale/` + `translation/` — the server's own words (bots, e-mail, log
+    messages), 14 embedded locale JSON files. The interface does not use them.
 - `frontend/` — React + TS source (see `frontend/CLAUDE.md`).
 - `tools/openapigen/` — Go generator that emits frontend types + Zod/JSON schemas
   into `frontend/src/generated/` from Go structs. The OpenAPI doc itself
@@ -117,11 +121,12 @@ file locations when it can answer in one hop.
   `cd docs && pnpm gen:api` to refresh the MDX under
   `docs/content/docs/en/reference/api/`. The `codegen` job and `make verify`
   fail on a stale copy, and `docs-ci.yml` fails on stale MDX.
-- A new English i18n key goes in EVERY locale JSON in `internal/web/translation/`
-  (14 files) AND must be referenced from `frontend/src` or Go in the SAME commit —
-  `frontend/src/test/i18n-dead-keys.test.ts` fails both ways. It is a frontend
-  test, so run `npm test`, not just `make test-go`. At runtime the frontend falls
-  back to en-US; Go (`internal/web/locale/`) returns "" for an unknown key.
+- Interface strings are `[Chinese, English]` pairs in the frontend source, never
+  JSON keys. A key the Go side needs goes in EVERY locale JSON in
+  `internal/web/translation/` (14 files) in the SAME commit:
+  `frontend/src/test/server-words.test.ts` fails when one is missing. It is a
+  frontend test, so run `npm test`, not just `make test-go`. At runtime Go
+  (`internal/web/locale/`) returns "" for an unknown key.
 - DB / model changes require a migration in `internal/database/db.go`.
 - Every state-changing inbound/client op dispatches through `runtime.Runtime`
   (`internal/web/runtime/`) — never straight to `internal/xray/api.go`, never from
@@ -177,14 +182,13 @@ file locations when it can answer in one hop.
   does not mean those paths ran.
 
 ## Frontend conventions (summary; full version in frontend/CLAUDE.md)
-- Ant Design 6 only — no Tailwind/shadcn. Targeted tweaks, not rewrites.
+- React Aria for behaviour, the variables in `src/app/ui/css/base.css` for looks.
+  No component library, no Tailwind, no dialogs or overlays.
 - TS strict; `@typescript-eslint/no-explicit-any` is an error. Zod schemas in
   `src/schemas/` are the source of truth; infer types with `z.infer`, never
   hand-write. Do not edit `src/generated/`.
 - Node 26 (`.nvmrc`) — `make gen` imports `.ts` directly and needs its type
-  stripping; Node 22 dies with `ERR_UNKNOWN_FILE_EXTENSION`. `npm test` includes
-  a headless-Chromium Storybook project, so run
-  `npx playwright install --with-deps chromium` once or `make verify` fails.
+  stripping; Node 22 dies with `ERR_UNKNOWN_FILE_EXTENSION`.
 - Editing `frontend/src` does NOT change what users see until the Vite build is
   regenerated into `internal/web/dist/`. In `XUI_DEBUG=true`, HTML is served from
   the frozen embedded FS but JS/CSS off disk — after `npm run build` you MUST
@@ -200,7 +204,7 @@ reads as a broken repo, not a missing step. Run `make dist-stub` once; every
 `make` Go target already depends on it, which is why `make test-go` beats
 `go test ./...`. Run `make help` for all targets. The local gate:
 
-    make verify   # gen-check + lint + typecheck + test + build + build-storybook + docs-openapi-check
+    make verify   # gen-check + lint + format-check + typecheck + test + build + docs-openapi-check
 
 That is the *fast* gate, not all of CI. `ci.yml` also runs `make race`,
 `make vulncheck`, a live-Postgres job (where a SKIP counts as a failure),

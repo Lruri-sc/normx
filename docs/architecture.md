@@ -70,9 +70,10 @@ Two key ideas that explain most of the complexity:
 
 **Frontend (`frontend/`):**
 
-- **React 19** + **Ant Design 6** + **Vite 8** + **TypeScript**.
+- **React 19** + **React Aria** (unstyled) + **Vite 8** + **TypeScript**.
 - Data layer: **TanStack Query** (`@tanstack/react-query`) over the native **Fetch API**; **Zod 4** schemas.
-- Router: **react-router 8**. Charts: **uPlot** (`frontend/src/components/viz/Sparkline.tsx`). Editor: **CodeMirror 6**.
+- Router: **react-router 8**. Charts are drawn on a canvas in `frontend/src/app/ui/` (`wave.tsx`, `trace.tsx`),
+  the lines of the network page as SVG (`pages/network/wires.tsx`). No component, chart or editor library.
 - **Build output goes to `internal/web/dist/`** (see `vite.config.js` → `outDir`) and is
   embedded into the Go binary with `go:embed`. Three HTML entries: `index.html` (panel SPA),
   `login.html`, `subpage.html`. The Go server serves the SPA; there is no separate frontend
@@ -234,7 +235,7 @@ node heartbeat every 5s, periodic traffic resets (hourly/daily/weekly/monthly). 
 │   │   ├── network/          # Custom net listeners (e.g. proxy-protocol aware)
 │   │   ├── session/          # Session/cookie helpers
 │   │   ├── websocket/        # WS hub implementation
-│   │   ├── locale/ + translation/  # i18n middleware + 14 locale JSON catalogs
+│   │   ├── locale/ + translation/  # what the server itself says (bots, e-mail): 14 locale JSON catalogs
 │   │   ├── entity/           # Shared request/response DTOs
 │   │   └── dist/             # ⚠️ Vite build output, embedded via go:embed (generated — do not hand-edit)
 │   │
@@ -267,23 +268,23 @@ node heartbeat every 5s, periodic traffic resets (hourly/daily/weekly/monthly). 
 │   │                         #   (strict) proxying to :2053, entries index/login/subpage.html
 │   ├── package.json          # scripts: dev / build / preview / lint / typecheck / test / gen
 │   └── src/
-│       ├── main.tsx / routes.tsx / queryClient.ts   # SPA entry, router, query client
+│       ├── main.tsx / queryClient.ts   # Panel entry, query client
 │       ├── entries/          # Extra HTML entry points: login.tsx, subpage.tsx
-│       ├── pages/            # ⭐ Route screens. Mirrors the panel's feature areas:
-│       │   ├── inbounds/     #   inbound list + the big inbound form (protocols/security/transport)
-│       │   ├── clients/      #   client management screens
-│       │   ├── nodes/        #   multi-node UI
-│       │   ├── hosts/        #   subscription host-override UI
-│       │   ├── xray/         #   raw Xray config UI (routing, dns, outbounds, balancers, overrides)
-│       │   ├── index/        #   dashboard/home
-│       │   └── settings/, groups/, sub/, login/, api-docs/
+│       ├── app/              # ⭐ The interface
+│       │   ├── routes.tsx    #   every page and its address; where old addresses lead
+│       │   ├── pages/        #   one file per page (home, users, network, settings, …), its parts
+│       │   │                 #   in a folder of the same name (entry/ exit/ network/ people/ prefs/ …)
+│       │   ├── data/         #   what a page reads, checks and saves (no markup)
+│       │   ├── ui/           #   what pages are made of: shell, parts, form, sheet, chart, css/
+│       │   ├── api.ts        #   get / post / json / act on top of HttpUtil
+│       │   └── reason.ts, said.ts   #   what the server says in English, put in words
 │       ├── api/              # ⭐ Data layer: http-init, QueryProvider, queryKeys, websocket bridge
 │       │   └── queries/      #   TanStack Query hooks (useNodesQuery, useStatusQuery, …)
 │       ├── schemas/          # Zod schemas: protocols, forms, api, primitives
 │       ├── generated/        # ⚠️ GENERATED from Go (see §5.5): schemas.ts, types.ts, zod.ts, examples.ts
-│       ├── components/       # Reusable UI (clients/ form/ geodata/ ui/ viz/ feedback/ utility/)
-│       ├── lib/              # Frontend domain logic (xray/ inbounds/ clients/)
-│       ├── hooks/, models/, layouts/, i18n/, utils/, styles/
+│       ├── lib/              # Protocol logic as pure functions (xray/ inbounds/ clients/ hosts/ settings/ sub/)
+│       ├── pages/api-docs/   # endpoints.ts: the endpoint registry behind openapi.json
+│       ├── models/, utils/
 │       └── test/             # Vitest + golden fixtures (config-generation snapshot tests)
 │
 ├── tools/openapigen/         # ⭐ Go program that emits frontend/src/generated/* from Go types (§5.5)
@@ -294,9 +295,7 @@ node heartbeat every 5s, periodic traffic resets (hourly/daily/weekly/monthly). 
 ├── install.sh / update.sh / x-ui.sh                        # VPS install + management CLI
 ├── x-ui.service.*  / x-ui.rc                               # systemd units (debian/rhel/arch) + rc script
 ├── windows_files/                                          # Windows service support
-└── .github/workflows/        # CI: ci.yml, docker.yml, release.yml,
-                              #     mutation.yml, cleanup_caches.yml, claude-pr-review.yml,
-                              #     claude-issue-analyst.yml
+└── .github/workflows/        # CI: ci.yml, docs-ci.yml, docker.yml, release.yml, mutation.yml
 ```
 
 ---
@@ -594,7 +593,7 @@ for AutoMigrate in `internal/database/db.go`.
 | Offline node edits **not reconciling** on reconnect                               | `service/inbound_node.go` (`ReconcileNode`, dirty flags)                     | `service/node.go` (`MarkNodeDirty`/`NodeSyncState`)                                                 |
 | **Share link / QR** malformed (per protocol)                                      | `service/client_link.go`, `util/link/outbound.go`                            | `frontend/src/lib/xray/`, `frontend/src/schemas/protocols/`                                         |
 | **Subscription** output wrong (raw/JSON/Clash)                                    | `internal/sub/service.go`                                                    | `sub/json_service.go`, `sub/clash_service.go`, sub golden tests                                     |
-| Subscription **host overrides** not applied                                       | `service/host.go`, `sub/host_sub.go`                                         | model `Host`, `frontend/src/pages/hosts/`                                                           |
+| Subscription **host overrides** not applied                                       | `service/host.go`, `sub/host_sub.go`                                         | model `Host`, `frontend/src/app/pages/entry/hosts.tsx`                                              |
 | **External subscription** import/aggregation                                      | `sub/external_subscription.go`, `sub/external_config.go`                     | `sub/clash_external.go`                                                                             |
 | **Settings** not saving / defaults                                                | `service/setting.go`, `controller/setting.go`                                | model `Setting`                                                                                     |
 | **Login / 2FA / sessions / CSRF**                                                 | `controller/index.go`, `service/panel/user.go`, `middleware/`                | `session/`                                                                                          |
@@ -602,20 +601,20 @@ for AutoMigrate in `internal/database/db.go`.
 | **Port conflict** on inbound add                                                  | `service/port_conflict.go`                                                   | `controller/inbound.go`                                                                             |
 | **Fallbacks** (shared 443, SNI routing)                                           | `service/fallback.go`, `controller/inbound.go`                               | model `InboundFallback`                                                                             |
 | **Geo category browser** empty / won't open                                       | `xray/geodata/` (`Store`, `reader.go`), `service/geodata.go`                 | `controller/xray_setting.go` (`/panel/api/xray/geodata/*`), asset dir = `config.GetBinFolderPath()` |
-| **`geosite:`/`geoip:` token** reported unknown in a routing rule                  | `xray/geodata/token.go`, `service/geodata.go` (`Validate`)                   | `frontend/src/lib/xray/geoTokens.ts`, `frontend/src/components/geodata/`                            |
+| **`geosite:`/`geoip:` token** reported unknown in a routing rule                  | `xray/geodata/token.go`, `service/geodata.go` (`Validate`)                   | `frontend/src/lib/xray/geoTokens.ts`, `frontend/src/app/data/geo.ts`                                |
 | A **regional geo database** never arrives, or the config waits for it             | `service/xray_geofile_fetch.go` (`awaitGeofiles`, `missingGeofiles`)         | `service/server.go` (`installGeofiles`), `service/master_routing.go` (`Accept`)                     |
 | **Telegram bot** commands                                                         | `service/tgbot/`                                                             | `job/stats_notify_job.go`                                                                           |
 | **Discord bot** commands & reports                                                | `service/discord/`                                                           | `job/discord_notify_job.go`                                                                         |
 | **Email notifications**                                                           | `service/email/`                                                             | `internal/eventbus/` (consumers)                                                                    |
 | **CPU / memory alerts** not firing                                                | `job/check_cpu_usage.go`, `job/check_memory_usage.go`                        | `internal/eventbus/`, notifier settings in `service/setting.go`                                     |
 | Xray auto-restart on **dead tunnel**                                              | `internal/tunnelmonitor/`                                                    | `XUI_TUNNEL_HEALTH_*` in `internal/config/`                                                         |
-| **WARP / Nord / PIA** outbound integration                                        | `service/integration/warp.go` / `nord.go` / `pia.go`                         | `internal/pia/`, `frontend/src/pages/xray/overrides/`                                               |
+| **WARP / Nord / PIA** outbound integration                                        | `service/integration/warp.go` / `nord.go` / `pia.go`                         | `internal/pia/`, `frontend/src/app/pages/exit/vendor.tsx`                                           |
 | **MTProto** proxy issues                                                          | `internal/mtproto/manager.go`, `mtproto/process*.go`                         | `job/mtproto_job.go`                                                                                |
 | **DB migration** / new column                                                     | `internal/database/db.go` (AutoMigrate list), `migrate_data.go`              | `model/model.go`                                                                                    |
 | **Cron schedule** changes                                                         | `web.go` → `startTask()`                                                     | the specific `job/*.go`                                                                             |
 | **CORS / security headers / HTTPS**                                               | `middleware/`, `web.go` (`initRouter`, TLS setup)                            | `config/` (env)                                                                                     |
 | **Env vars / paths / DB type**                                                    | `internal/config/config.go`                                                  | `.env.example`                                                                                      |
-| **Frontend route / screen**                                                       | `frontend/src/pages/<area>/`, `frontend/src/routes.tsx`                      | `frontend/src/api/queries/`                                                                         |
+| **Frontend route / screen**                                                       | `frontend/src/app/pages/`, `frontend/src/app/routes.tsx`                     | `frontend/src/app/data/`, `frontend/src/api/queries/`                                               |
 | **Frontend ↔ backend type mismatch**                                              | regenerate: `cd frontend && npm run gen` (`tools/openapigen`)                | `frontend/src/generated/`                                                                           |
 | **System status / CPU / metrics**                                                 | `service/server.go`, `service/xray_metrics.go`, `service/metric_history.go`  | `controller/server.go`, gopsutil                                                                    |
 
@@ -699,11 +698,9 @@ root → `go build ./...` / `go run main.go`.
 
 **Docker:** `docker compose up -d` (uses `Dockerfile` + `DockerEntrypoint.sh`).
 
-**CI** (`.github/workflows/`): `ci.yml` (build/test/lint),
-`mutation.yml` (mutation testing), `docker.yml` + `release.yml`
-(multi-arch image + release builds), `cleanup_caches.yml`, `claude-pr-review.yml` (PR review
-only - it changes no code), `claude-issue-analyst.yml` (issue triage). A maintainer re-runs
-them with a comment starting `@claude review` on a PR or `@claude analyze` on an issue.
+**CI** (`.github/workflows/`): `ci.yml` (build/test/lint) and `docs-ci.yml` (`docs/`) run on
+`main` and on pull requests. `release.yml` + `docker.yml` (release builds + multi-arch image)
+run on a `vX.Y.Z` tag or by hand, `mutation.yml` (mutation testing) by hand only.
 
 ---
 
@@ -722,9 +719,9 @@ them with a comment starting `@claude review` on a PR or `@claude analyze` on an
   (`FetchCertFingerprint`), `service/node_mtls.go`, and `runtime/tls_client.go`.
 - **Restart is signal-driven.** `main.go` traps SIGHUP to restart panel+sub servers; the
   in-process restart hook (`global.SetRestartHook`) funnels into the same path.
-- **i18n:** backend catalogs in `internal/web/translation/` (14 locales, shared with the
-  frontend); frontend wiring in `frontend/src/i18n/`. Persian (`fa_IR`) is a first-class
-  locale (Jalali calendar via `persian-calendar-suite`).
+- **i18n:** interface strings are `[Chinese, English]` pairs in the frontend source
+  (`frontend/src/app/ui/lang.ts`). The catalogs in `internal/web/translation/` (14 locales) are
+  only for what the server itself says.
 - **Tests live next to code** (`foo.go` ↔ `foo_test.go`), plus golden snapshots in
   `frontend/src/test/golden/fixtures/` for config generation — update fixtures intentionally,
   not blindly, when output changes.

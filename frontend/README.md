@@ -1,280 +1,123 @@
-# 3x-ui frontend
+# Frontend
 
-React 19 + Ant Design 6 + TypeScript + Vite 8. Three SPA bundles —
-`index.html` (admin panel SPA, all `/panel/*` routes), `login.html`
-(login + 2FA), and `subpage.html` (public subscription viewer). All
-three are built into `../internal/web/dist/` and embedded into the Go binary
-via `embed.FS`.
+React 19, React Aria, TanStack Query, Zod 4 and TypeScript, built with Vite 8.
+Three bundles are built into `../internal/web/dist/` and embedded into the Go
+binary with `embed.FS`:
 
-State is split between local `useState`, TanStack Query for server
-state, and `useTheme` / `useWebSocket` contexts. Form validation,
-API parsing, and the xray config model all run through a single
-shared Zod schema tree (see [Schemas](#schemas)).
+| File | What it is | Starts in |
+|---|---|---|
+| `index.html` | The panel: every page under `/panel` | `src/main.tsx` |
+| `login.html` | The sign-in page. After signing in it turns into the panel without a reload | `src/entries/login.tsx` |
+| `subpage.html` | What a subscription address shows in a browser | `src/entries/subpage.tsx` |
 
 ## Dev
 
 ```sh
-npm install
+npm ci
 npm run dev
 ```
 
-Vite serves on `http://localhost:5173/`. API calls and `/panel/*`
-routes proxy to the Go panel at `http://localhost:2053/`, so start
-the Go panel first (`go run main.go`) and then Vite. The proxy
-auto-rewrites `/panel`, `/panel/settings`, `/panel/inbounds`,
-`/panel/xray` to the matching Vite-served HTML, so the sidebar's
-production-style links work without round-tripping through Go.
+Start the Go panel first (`go run .` in the repository root). Vite serves on
+`http://localhost:5173/` and forwards the API and the WebSocket to
+`http://localhost:2053/`. It reads the panel's base path from the database, so
+a panel under a path of its own works too.
 
 ## Scripts
 
 | Command | What |
 |---|---|
-| `npm run dev` | Vite dev server with API + WS proxy to Go |
-| `npm run build` | Regenerates the OpenAPI spec, then builds into `../internal/web/dist/` |
-| `npm run preview` | Serve the built bundle locally |
-| `npm run typecheck` | `tsc --noEmit` (strict, no emit) |
-| `npm run lint` | oxlint over `src/` + `tools/` (`.oxlintrc.json`) |
-| `npm run lint:deprecated` | Type-aware sweep for JSDoc `@deprecated` APIs (on demand) |
-| `npm run format` | oxfmt (`.oxfmtrc.json`) — rewrites `src/` + `tools/` in place |
-| `npm run format:check` | oxfmt in check mode (no writes) |
-| `npm run test` | Vitest single run (schema fixtures, link parsers, …) |
-| `npm run test:watch` | Vitest watch mode |
-| `npm run storybook` | Storybook dev server on `:6006` (component workbench + autodocs) |
-| `npm run build-storybook` | Static Storybook build — CI compile-checks every story |
-| `npm run gen:api` | Build `public/openapi.json` from `pages/api-docs/endpoints.ts` |
-| `npm run gen:zod` | Run the Go-side openapigen tool → `src/generated/{zod,types,schemas,examples}.ts` |
+| `npm run dev` | Dev server with hot reload |
+| `npm run build` | Writes `public/openapi.json`, then builds into `../internal/web/dist/` |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run lint` | oxlint (`.oxlintrc.json`) |
+| `npm run lint:deprecated` | Finds uses of APIs marked `@deprecated`. Slower, so run on demand |
+| `npm run format` / `format:check` | oxfmt (`.oxfmtrc.json`), writing or only checking |
+| `npm test` / `npm run test:watch` | Vitest |
+| `npm run gen` | `gen:zod` (Go structs to `src/generated/`) and `gen:api` (`endpoints.ts` to `public/openapi.json`) |
 
-CI runs `typecheck`, `lint`, `format:check`, `test`, `build`, and
-`build-storybook` on every PR (see `../.github/workflows/ci.yml`).
+CI runs lint, format check, typecheck, test, build and `npm audit` on every
+pull request.
 
-### Inbound accessibility verification
-
-`npm test` includes the real inbound form and native-select regression fixtures.
-After `npm run build-storybook`, serve the built stories with
-`npx vite preview --outDir storybook-static --host 127.0.0.1 --port 6006` and, in
-another terminal, run `node tools/check-inbound-keyboard.mjs`. CI runs this check
-too. It uses real Chromium Tab/Arrow/Enter input, checks native selected values
-in the accessibility tree, captures create/edit requests, and verifies focus
-containment and return. Its HTTP boundary is stubbed; backend configuration
-generation and server validation are unchanged.
-
-Mobile viewport emulation and accessibility-tree checks do not prove TalkBack
-or NVDA compatibility. On actual Android TalkBack/Chrome and Windows NVDA:
-
-1. Open Add Inbound, explore Protocol, open the native picker, choose Shadowsocks
-   and confirm the control announces its selected value. Cancel another picker
-   and confirm the value and focus stay unchanged.
-2. Visit Protocol, select an encryption method, then Stream; choose RAW,
-   WebSocket, gRPC and XHTTP and verify the dependent fields and their labels.
-3. Check Security's None/TLS/REALITY radios; try certificate/uTLS selections and
-   the ALPN multi-select, searchable node/fallback fields, clearing and custom tags.
-4. Trigger a custom-share-address validation error from another tab. Confirm
-   the form reveals/focuses the field and reads its hint/error. Correct it and save.
-5. Edit the inbound, confirm Protocol remains disabled, save a transport change,
-   and close/reopen with keyboard and touch exploration. Focus must return to
-   the opener and Tab/Shift+Tab must stay inside the open dialog.
-
-### One-off: scan for deprecated APIs
-
-Run this command to sweep the codebase for usages of APIs marked
-with the JSDoc `@deprecated` tag (AntD prop renames, Zod renames,
-removed Web APIs, etc.):
-
-```sh
-npm run lint:deprecated
-```
-
-It is oxlint's type-aware mode (`oxlint-tsgolint`, which drives the
-TypeScript 7 `typescript-go` checker) narrowed to `no-deprecated`, and
-is not wired into `npm run lint` because typed linting needs a full
-type-check pass.
-
-## Production build
-
-```sh
-npm run build
-```
-
-Outputs to `../internal/web/dist/` (HTML at the root, hashed JS/CSS under
-`assets/`). `manualChunks` splits AntD, icons, codemirror, and
-react-query into separate vendor bundles to keep the per-page
-initial JS small. The Go binary embeds this directory at compile
-time and `internal/web/controller/dist.go` serves the per-page HTML.
-
-### PWA mode
-
-The login and panel pages expose a minimal network-only Progressive Web App.
-The manifest, service worker, registration script, and icons are embedded with
-the frontend and served under the runtime `webBasePath`. The service worker
-does not use Cache Storage, does not intercept requests, and does not provide
-offline access; panel authentication, API calls, and WebSocket traffic remain
-normal network requests.
+After `npm run build`, restart `go run .`: the pages are embedded when the
+binary is built, and an old page asks for files that are gone.
 
 ## Layout
 
 ```
-frontend/
-├── index.html, login.html, subpage.html  # 3 Vite entries
-├── tsconfig.json
-├── .oxlintrc.json                        # oxlint config (replaces the ESLint flat config)
-├── .oxfmtrc.json                         # oxfmt config (Prettier-compatible settings)
-├── tools/oxlint/
-│   └── input-number-guard.mjs            # oxlint JS plugin: the #6121/#6127 cleared-
-│                                         #   InputNumber guard (oxlint has no
-│                                         #   no-restricted-syntax)
-├── vitest.config.ts
-├── vite.config.js
-├── .storybook/                           # Storybook config (main.ts, preview.tsx)
-├── scripts/
-│   └── build-openapi.mjs                 # endpoints.ts → openapi.json
-└── src/
-    ├── entries/         # Per-page bootstrap (createRoot + render)
-    ├── main.tsx         # Shared root for the admin SPA (index.html)
-    ├── routes.tsx       # react-router routes mounted under /panel/
-    ├── pages/           # One folder per route, page component + helpers
-    │   ├── index/, login/, inbounds/, clients/, xray/, nodes/,
-    │   ├── settings/, api-docs/, sub/
-    ├── layouts/         # AdminLayout (sidebar + header + outlet)
-    ├── components/      # Cross-page React components (+ co-located *.stories.tsx)
-    ├── hooks/           # useClients, useTheme, useWebSocket, …
-    ├── api/             # fetch client + CSRF handling, TanStack Query bridge,
-    │                    #   WebSocket client + queryClient.ts
-    ├── i18n/            # react-i18next init (locales in internal/web/translation/)
-    ├── lib/xray/        # Pure functions: link generation, defaults,
-    │                    #   form ⇄ wire adapters, protocol capabilities
-    ├── schemas/         # Zod source-of-truth (see "Schemas" below)
-    ├── generated/       # Code-generated zod + ts types from Go
-    │                    #   (DO NOT hand-edit — regenerated by gen:zod)
-    ├── models/          # Thin legacy types still in transit
-    │                    #   (DBInbound, Status, AllSetting)
-    ├── styles/          # Shared CSS modules
-    ├── test/            # Vitest specs + golden fixtures
-    │   ├── *.test.ts
-    │   ├── __snapshots__/
-    │   └── golden/fixtures/  # Per-(protocol × network × security) JSON
-    └── utils/           # HttpUtil, ClipboardManager, SizeFormatter, …
+src/
+├── main.tsx, entries/    where the three bundles start
+├── app/
+│   ├── routes.tsx        every page and its address, and where old addresses lead
+│   ├── pages/            one file per page, its parts in a folder of the same name
+│   ├── data/             what a page reads, checks and saves. No markup
+│   ├── ui/               what pages are made of: shell, parts, form, sheet, chart
+│   ├── ui/css/           one file per subject. base.css has the colours and sizes
+│   ├── api.ts            get, post and why, on top of HttpUtil
+│   └── reason.ts, said.ts   what the server says in English, put in words
+├── api/                  fetch and CSRF, queries and their keys, the WebSocket
+├── lib/                  protocol logic as pure functions: links, defaults, adapters
+├── schemas/              Zod schemas of the Xray configuration
+├── generated/            written by tools/openapigen, never by hand
+├── pages/api-docs/       the list of endpoints behind openapi.json and the API pages
+└── test/                 Vitest specs, golden fixtures, snapshots
 ```
 
-## Schemas
+`@/` stands for `src/`.
 
-`src/schemas/` is the single source of truth for the xray
-configuration model. Every API response is parsed through it,
-every form field is validated against it, and TypeScript types
-are inferred via `z.infer<typeof X>` — never hand-written.
+## How the interface is made
 
-```
-schemas/
-├── primitives/      # Atomic reusable schemas (port, protocol, sniffing, …)
-├── api/             # Backend response shapes (e.g. SlimInboundSchema)
-├── forms/           # User-facing form shapes (narrower than api/)
-├── protocols/
-│   ├── inbound/     # Per-protocol settings (vmess, vless, trojan, …)
-│   ├── outbound/
-│   ├── stream/      # Network transports (tcp, ws, grpc, xhttp, kcp, …)
-│   └── security/    # TLS, Reality, none
-├── client.ts, dns.ts, routing.ts, setting.ts, status.ts, xray.ts
-└── _envelope.ts     # Generic `Msg<T>` envelope wrapper
-```
+**Strings** are written where they are used, as `L('中文', 'English')` or as a
+`[Chinese, English]` pair, so neither language can go missing. The JSON files in
+`internal/web/translation/` belong to the server, for its bots and e-mails.
 
-Patterns:
+**Changes** collect in a sheet (`ui/sheet.ts`). The bar at the bottom counts
+them and applies or discards them together. A page declares its rows as a table
+(`ui/form.tsx`) and the sheet does the rest, including replaying the changes on
+top of what another session saved meanwhile.
 
-- **Discriminated unions** for polymorphic data — inbound `settings`
-  is `z.discriminatedUnion('protocol', […])`, same for stream and
-  security.
-- **Three validation layers**, non-overlapping:
-  - API boundary: `parseMsg(msg, schema, ctx)` inside TanStack
-    Query `queryFn` — warns on a mismatch and returns the payload; pass
-    `{ strict: true }` to throw instead
-  - Form input: `rules={{ validate: rhfZodValidate(schema.shape.field) }}` on
-    every `FormField` — blocks submit + per-field inline error
-  - Wire request: `Schema.parse(payload)` inside `mutationFn` — throws,
-    because a malformed payload here is always a developer bug
-- **No `.loose()` or `[key: string]: any`** in production schemas.
-  `typescript/no-explicit-any: error` is enforced by oxlint.
+**Nothing covers the page.** There are no dialogs and no overlays: a choice
+unfolds in place (`ui/choose.tsx`, `ui/unfold.tsx`), and anything bigger is a
+page with an address.
 
-## Form pattern (Pattern A)
+**Components** come from React Aria without its styles: `Button`, `Link`,
+`Switch` and `ToggleButton`. Type sizes (`--t1` to `--t6`), spacing (`--s1` to
+`--s6`) and colours are defined once, in `ui/css/base.css`, for light and dark.
 
-All non-trivial modals use this single pattern — React Hook Form for the
-state, AntD's `<Form>` only as the layout:
+**What the server says** is in English. `said.ts` turns the messages of the
+panel's own checks into both languages. Each pattern there needs a real message
+in `src/test/app-said.test.ts`, which also fails on a pattern nothing matches.
 
-```tsx
-const form = useForm<InboundFormValues>({ defaultValues: initialValues });
+## Data
 
-const onSubmit = (values: InboundFormValues) => createInbound.mutateAsync(values);
+Reads go through TanStack Query, with the keys in `src/api/queryKeys.ts`. The
+WebSocket writes into the same cache (`src/api/websocketBridge.ts`), so a page
+does not care where a number came from.
 
-<FormProvider {...form}>
-  <Form layout="vertical" onFinish={form.handleSubmit(onSubmit)}>
-    <FormField
-      name="port"
-      label={t('pages.inbounds.port')}
-      rules={{ validate: rhfZodValidate(InboundFormSchema.shape.port) }}
-    >
-      <InputNumber min={1} max={65535} />
-    </FormField>
-  </Form>
-</FormProvider>
-```
+`src/schemas/` describes the Xray configuration: `primitives/`, `protocols/`
+(inbound, outbound, transport and security, as discriminated unions), `forms/`
+and `api/`. Types are inferred with `z.infer`, not written beside the schema.
+`parseMsg` checks an answer against its schema: a mismatch is reported in the
+console and the data is still used, unless `strict` is set.
 
-`FormField` (from `@/components/form/rhf`) bridges a React Hook Form
-`Controller` to an AntD input and renders the field's error as help text.
-No `safeParse`-on-submit handlers, no `useRef<any>` for form
-references, no inline `z.string().min(1)` in rules. Conditional
-fields use `<Form.Item dependencies={...} shouldUpdate>` with the
-nested protocol schema.
+## Adding a page
 
-## Testing
+1. Write `src/app/pages/<page>.tsx`.
+2. Add its address to `routes` in `src/app/routes.tsx`.
 
-Vitest runs everything under `src/test/`. Schemas have **golden
-fixture suites** — one JSON per `(protocol × network × security)`
-combination round-tripped through `schema.parse` → link generator
-→ snapshot. Regenerate snapshots after intentional changes:
+`src/test/navigation-contract.test.tsx` finds links to addresses that have no
+page. A bundle of its own needs an HTML file here, a file in `src/entries/`, an
+entry under `rollupOptions.input` in `vite.config.js`, and a Go route that calls
+`serveDistPage`.
 
-```sh
-npx vitest run -u
-```
+## Tests
 
-Fixtures live in `src/test/golden/fixtures/` and are auto-discovered
-via `import.meta.glob`.
+`src/test/*.test.ts` runs in Node, `*.test.tsx` in jsdom. The golden fixtures
+in `src/test/golden/fixtures/` go through the schemas and the link generator and
+are compared with snapshots. Update a snapshot (`npx vitest run -u`) when the
+output was meant to change, not to make a test pass.
 
-## Storybook
+## Installing it as an app
 
-Reusable components in `src/components/` are developed and documented in
-**Storybook** (`@storybook/react-vite`). It is a component workbench, not part
-of the shipped panel — nothing here is embedded into the Go binary. The built
-Storybook is published with the docs site at
-[docs.sanaei.dev/storybook](https://docs.sanaei.dev/storybook/) by
-`.github/workflows/docs-deploy.yml`.
-
-```sh
-npm run storybook        # dev server on http://localhost:6006
-npm run build-storybook  # static build; CI runs this to compile-check every story
-```
-
-Addons: `@storybook/addon-docs` renders an autodocs page per component,
-`@storybook/addon-a11y` flags accessibility issues in the canvas, and
-`@storybook/addon-vitest` runs every story as a headless-browser test under
-`npm run test` (Playwright/Chromium — run `npx playwright install chromium` once
-locally). The `.storybook/preview.tsx` decorator wraps every story in the AntD
-`ConfigProvider` and adds a light/dark theme toggle to the toolbar.
-
-Conventions for a story:
-
-- Co-locate it with its component as `<Component>.stories.tsx`.
-- Set `tags: ['autodocs']` so it gets a generated docs page.
-- Document props via story metadata, not JSDoc (the repo bans `//` comments): a
-  component summary in `parameters.docs.description.component` and per-prop text
-  in `argTypes[prop].description`. `satisfies Meta<typeof Component>` keeps the
-  metadata type-checked.
-
-## Adding a new page
-
-Most new routes go inside the admin SPA (`index.html`) via
-`routes.tsx` — no new HTML or Vite entry needed.
-
-1. Add the page component under `src/pages/<page>/`.
-2. Register it in `src/routes.tsx` under the `/panel/...` tree.
-3. If you need a brand-new top-level bundle (login-style standalone
-   page), add the HTML at `frontend/<page>.html`, an entry at
-   `src/entries/<page>.tsx`, and register it in `rollupOptions.input`
-   in `vite.config.js`. Then add the Go controller call to
-   `serveDistPage(c, "<page>.html")`.
+The sign-in page and the panel can be installed as an app: a manifest, icons and
+a service worker, all served under the panel's base path. The service worker
+caches nothing and intercepts nothing, so there is no offline mode.
