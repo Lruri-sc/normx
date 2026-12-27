@@ -75,7 +75,7 @@ func (cronPanicLogger) Printf(format string, args ...any) { logger.Errorf(format
 // wrapDistFS serves the embedded `dist/assets` tree (Vite's bundled JS/CSS) as the panel's
 // `/assets/` route; a named field keeps embed.FS's ReadFile, rooted at `dist`, unpromoted.
 type wrapDistFS struct {
-	dist embed.FS
+	dist fs.FS
 }
 
 func (f *wrapDistFS) Open(name string) (fs.File, error) {
@@ -100,6 +100,16 @@ func (f *wrapAssetsFile) Stat() (fs.FileInfo, error) {
 	return &wrapAssetsFileInfo{
 		FileInfo: info,
 	}, nil
+}
+
+// Seek is what net/http rewinds a file with, after reading its type from the content,
+// and what it finds the start of a requested range with.
+func (f *wrapAssetsFile) Seek(offset int64, whence int) (int64, error) {
+	file, ok := f.File.(io.Seeker)
+	if !ok {
+		return 0, errors.ErrUnsupported
+	}
+	return file.Seek(offset, whence)
 }
 
 type wrapAssetsFileInfo struct {

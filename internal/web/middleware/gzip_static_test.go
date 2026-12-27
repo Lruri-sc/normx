@@ -29,7 +29,8 @@ func TestGzipStatic(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	raw := strings.Repeat("console.log('bundle');", 4096)
 	files := &readCountingFS{MapFS: fstest.MapFS{
-		"app.js": {Data: []byte(raw)},
+		"app.js":        {Data: []byte(raw)},
+		"face.unlisted": {Data: []byte("wOF2, and then the glyphs")},
 	}}
 	r := gin.New()
 	r.Group("/assets", GzipStatic(files)).StaticFS("/", http.FS(files))
@@ -62,6 +63,13 @@ func TestGzipStatic(t *testing.T) {
 		}
 		if n := files.reads.Load(); n != 1 {
 			t.Errorf("bundle compressed %d times, want once", n)
+		}
+	})
+
+	t.Run("a type no list knows is told by the file, not by its gzip copy", func(t *testing.T) {
+		w := do(http.MethodGet, "/assets/face.unlisted", "gzip")
+		if ct := w.Header().Get("Content-Type"); w.Header().Get("Content-Encoding") != "gzip" || ct != "font/woff2" {
+			t.Errorf("Content-Type = %q, headers %v", ct, w.Header())
 		}
 	})
 

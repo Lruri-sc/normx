@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 // Any per-request compressor here is pinned for as long as an anonymous client
@@ -70,6 +71,31 @@ func TestAssetsServedFromSharedGzipCopy(t *testing.T) {
 	body, _ := io.ReadAll(res.Body)
 	if res.StatusCode != http.StatusOK || res.Header.Get("Content-Encoding") != "" || !bytes.Equal(body, raw) {
 		t.Fatalf("plain download: got %d, Content-Encoding %q, %d bytes", res.StatusCode, res.Header.Get("Content-Encoding"), len(body))
+	}
+}
+
+// net/http rewinds a file once it has read its type from the content, as it does for .woff2
+// where no list of types is installed, and moves in it to reach a requested range.
+func TestAssetsCanBeRewound(t *testing.T) {
+	const font = "wOF2, and then the glyphs"
+	files := http.FS(&wrapDistFS{dist: fstest.MapFS{"dist/assets/face.unlisted": {Data: []byte(font)}}})
+	for _, tt := range []struct {
+		name, asked string
+		code        int
+		body        string
+	}{
+		{"whole file", "", http.StatusOK, font},
+		{"from the seventh byte", "bytes=6-", http.StatusPartialContent, font[6:]},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/face.unlisted", nil)
+			req.Header.Set("Range", tt.asked)
+			w := httptest.NewRecorder()
+			http.FileServer(files).ServeHTTP(w, req)
+			if got := w.Header().Get("Content-Type"); w.Code != tt.code || got != "font/woff2" || w.Body.String() != tt.body {
+				t.Fatalf("got %d, Content-Type %q, body %q", w.Code, got, w.Body.String())
+			}
+		})
 	}
 }
 
