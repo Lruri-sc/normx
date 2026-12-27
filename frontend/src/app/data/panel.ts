@@ -17,7 +17,7 @@ export interface UpdateInfo {
 }
 export const checkUpdate = (channel?: 'stable' | 'dev') =>
   get<UpdateInfo>('/server/getPanelUpdateInfo', channel && { channel }, { timeout: 2e4 });
-/** The newest version of each channel. Asks upstream, so only when somebody is about to choose. */
+/** The newest version of each channel. Asks GitHub, so only when somebody is about to choose. */
 export function useLatest(on: boolean) {
   const ask = (channel: 'stable' | 'dev') => ({
     queryKey: ['server', 'latest', channel],

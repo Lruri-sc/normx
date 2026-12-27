@@ -203,6 +203,13 @@ const CASES: Case[] = [
     'GitHub API returned status %d: %s',
     ['403', '403 rate limit exceeded'],
   ],
+  ['web/service/panel/panel.go', 'no panel version has been released yet', [], ['暂无发布版本']],
+  [
+    'web/service/xray_disabled_outbounds.go',
+    'outbound %q is disabled or unavailable, so the connection pinned to it is refused',
+    ['tokyo'],
+    ['tokyo'],
+  ],
   ['web/service/xray_readiness.go', 'Xray exited during startup'],
   [
     'web/service/xray_readiness.go',

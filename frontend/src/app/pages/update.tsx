@@ -14,7 +14,7 @@ import { join, L, list, post, pre } from '../ui/lang';
 import { Act, Line } from '../ui/parts';
 import { tell, toggle, view } from '../ui/view';
 
-/** Asks upstream for a newer panel, and offers it right where it was asked for. */
+/** Asks for a newer panel, and offers it right where it was asked for. */
 export function useUpdate() {
   const [info, setInfo] = useState<UpdateInfo | null>(null);
   const checking = view.use((now) => now.busy === 'check');
@@ -43,20 +43,19 @@ export function useUpdate() {
       {
         note: info.dockerImage
           ? L(
-              `上游有新版本 ${version}，容器部署请更新镜像`,
-              `Version ${version} is available upstream. Update the container image instead.`,
+              `有新版本 ${version}，容器部署请更新镜像`,
+              `Version ${version} is available. Update the container image instead.`,
             )
           : L(
-              `上游有新版本 ${version}。更新包来自 3x-ui，安装后将恢复为原版界面。`,
-              `Version ${version} is available upstream. The package comes from 3x-ui and brings back its original interface.`,
+              `有新版本 ${version}，安装后将重启面板`,
+              `Version ${version} is available. The panel restarts afterwards.`,
             ),
       },
       ...(info.dockerImage
         ? []
         : [
             {
-              label: L('仍然更新', 'Update anyway'),
-              tone: 'bad' as const,
+              label: L('更新', 'Update'),
               keep: true,
               run: () => void run(),
             },
@@ -155,8 +154,8 @@ export function UpdateServers({
           { label: join(L('开发版', 'Development'), latest.dev), run: () => go('dev') },
           {
             note: L(
-              '更新包来自上游 3x-ui，安装后将重启该面板。从开发版切换到稳定版可能导致降级，请先备份。',
-              'The package comes from upstream 3x-ui, and the panel restarts afterwards. Switching from development to stable can be a downgrade, so back up first.',
+              '安装后将重启该面板。从开发版切换到稳定版可能导致降级，请先备份。',
+              'The panel restarts afterwards. Switching from development to stable can be a downgrade, so back up first.',
             ),
           },
         ]

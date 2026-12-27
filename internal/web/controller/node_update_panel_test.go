@@ -17,6 +17,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/wirecodec"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/wirecodec/nodepb"
+	"github.com/mhsanaei/3x-ui/v3/internal/web/entity"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/locale"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/runtime"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
@@ -242,5 +243,31 @@ func TestGetPanelUpdateInfoInvalidChannelRejected(t *testing.T) {
 	env := doPanelUpdateReq(t, engine, http.MethodGet, "/panel/api/server/getPanelUpdateInfo?channel=bogus")
 	if env.Success {
 		t.Fatalf("invalid channel should fail: %+v", env)
+	}
+}
+
+// The panel's own traffic is pinned to an outbound that is off, so the check fails right here
+// and not on its way to GitHub.
+func TestGetPanelUpdateInfoSaysWhyItFailed(t *testing.T) {
+	newHostTestDB(t)
+	for key, value := range map[string]string{
+		"panelOutbound":      "tokyo",
+		"xrayTemplateConfig": `{"outbounds":[{"protocol":"freedom","tag":"direct"},{"protocol":"freedom","tag":"tokyo","enabled":false}]}`,
+	} {
+		if err := database.GetDB().Create(&model.Setting{Key: key, Value: value}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	engine := gin.New()
+	engine.GET("/getPanelUpdateInfo", (&ServerController{}).getPanelUpdateInfo)
+	w := httptest.NewRecorder()
+	engine.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/getPanelUpdateInfo", nil))
+
+	var answer entity.Msg
+	if err := json.Unmarshal(w.Body.Bytes(), &answer); err != nil {
+		t.Fatal(err)
+	}
+	if want := `outbound "tokyo" is disabled or unavailable`; answer.Success || !strings.Contains(answer.Reason, want) {
+		t.Fatalf("answer = %+v, want a failure whose reason has %q", answer, want)
 	}
 }

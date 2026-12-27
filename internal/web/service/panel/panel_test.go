@@ -567,6 +567,25 @@ func TestGetUpdateInfoDockerImage(t *testing.T) {
 	}
 }
 
+// A repository that has released nothing answers 404 for both channels, and so does a private one.
+func TestGetUpdateInfoBeforeTheFirstRelease(t *testing.T) {
+	dbDir := t.TempDir()
+	t.Setenv("XUI_DB_FOLDER", dbDir)
+	dbtest.InitDB(t, filepath.Join(dbDir, "x-ui.db"))
+
+	srv := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(srv.Close)
+	origURL := githubReleaseBaseURL
+	githubReleaseBaseURL = srv.URL
+	t.Cleanup(func() { githubReleaseBaseURL = origURL })
+
+	for _, channel := range []version.PanelChannel{version.ChannelStable, version.ChannelDev} {
+		if info, err := (&PanelService{}).GetUpdateInfoForChannel(channel); !errors.Is(err, errNoRelease) {
+			t.Errorf("%s: info = %+v, err = %v; want %v", channel, info, err, errNoRelease)
+		}
+	}
+}
+
 func TestGetUpdateInfoForChannelReadsFreshMetadataAndIsolatesErrors(t *testing.T) {
 	dbDir := t.TempDir()
 	t.Setenv("XUI_DB_FOLDER", dbDir)

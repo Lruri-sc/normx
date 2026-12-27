@@ -402,6 +402,15 @@ export const SAID: readonly (readonly [RegExp, Words])[] = [
     /^(?:failed to start panel update job|download panel updater|panel updater)/,
     (_, cause) => L(`更新启动失败${cause}`, `the update couldn’t start${cause}`),
   ],
+  [
+    /no panel version has been released yet/,
+    same('暂无发布版本', 'no version has been released yet'),
+  ],
+  [
+    /outbound "(.+?)" is disabled or unavailable, so the connection pinned to it is refused/,
+    ([name]) =>
+      L(`出站“${name}”已停用或不可用`, `the outbound “${name}” is disabled or unavailable`),
+  ],
   // Xray
   [
     /^xray v?(\S+) failed the config check and was not installed: ([\s\S]+)/,

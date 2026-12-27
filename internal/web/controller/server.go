@@ -301,7 +301,7 @@ func (a *ServerController) getPanelUpdateInfo(c *gin.Context) {
 	}
 	if err != nil {
 		logger.Debug("panel update check failed:", err)
-		c.JSON(http.StatusOK, entity.Msg{Success: false})
+		c.JSON(http.StatusOK, entity.Msg{Reason: err.Error()})
 		return
 	}
 	jsonObj(c, info, nil)
