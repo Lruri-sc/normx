@@ -1,7 +1,7 @@
 name: Mutation testing
 
-# Mutation testing (gremlins) is slow and informational: weekly / on-demand
-# per package, never per commit, with no survivor thresholds.
+# Mutation testing (gremlins) is slow and informational: by hand, per package,
+# never per commit, with no survivor thresholds.
 #
 # The service package uses 12 fixed buckets (1..12) from
 # .github/mutation/service-buckets.json. The plan step validates the fixed
@@ -13,11 +13,9 @@ name: Mutation testing
 # The streaming log is created under $RUNNER_TEMP, never in the module tree
 # (gremlins would fall back to sequential runs), and copied after exit.
 on:
-  schedule:
-    - cron: "0 3 * * 1" # 03:00 UTC, weekly on Monday
   workflow_dispatch:
 
-# The delayed cron can fire more than once; queue instead of cancelling.
+# Two runs at once queue instead of cancelling each other.
 concurrency:
   group: mutation
   cancel-in-progress: false

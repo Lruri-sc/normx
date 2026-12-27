@@ -1,25 +1,11 @@
-name: Release 3X-UI
+name: Release
 
 on:
+  # By hand: main becomes the dev channel, any other branch is only built.
   workflow_dispatch:
-  # Only main (dev channel) and version tags ship binaries; build any other
-  # branch on demand via workflow_dispatch.
   push:
-    branches:
-      - main
     tags:
       - "v*.*.*"
-    paths:
-      - "**.go"
-      - "go.mod"
-      - "go.sum"
-      - "**.sh"
-      - "frontend/**"
-      - "x-ui.service.debian"
-      - "x-ui.service.arch"
-      - "x-ui.service.rhel"
-      - "deploy/postgres-maintenance/**"
-      - ".github/workflows/release.yml"
 
 jobs:
   build:
@@ -335,22 +321,38 @@ jobs:
           overwrite: true
           prerelease: true
 
+  # Every platform uploads to a pre-release, which nobody is offered. Once all of
+  # them are there it becomes the latest release, and panels start to see it.
+  publish:
+    name: Publish the release
+    needs: [build, build-windows]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Make it the latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release edit "$GITHUB_REF_NAME" --prerelease=false --latest
+
   # =================================
-  #  Rolling dev channel (per-commit)
+  #  Rolling dev channel
   # =================================
   # Publishes/overwrites the build artifacts to a single fixed-tag pre-release
-  # `dev-latest`, force-moved to the new commit on every push to main. The panel's
+  # `dev-latest`, force-moved to the commit this was run on. The panel's
   # "Dev" update channel installs from this tag. `--latest=false` is load-bearing:
   # it keeps releases/latest pointing at the real stable tag, so the stable
   # channel is unaffected.
   publish-dev:
     name: Publish rolling dev release
     needs: [build, build-windows]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    # Serialize racing pushes; never cancel an in-flight upload, or the dev
+    # Serialize racing runs; never cancel an in-flight upload, or the dev
     # release could be left with a partial asset set.
     concurrency:
       group: dev-release
@@ -385,7 +387,7 @@ jobs:
           commit=${COMMIT}
           built=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
-          Automated per-commit build from main. Not a stable release."
+          Built from main. Not a stable release."
 
           # Force-move the dev-latest tag to this commit so the release tracks it.
           git tag -f dev-latest "${COMMIT}"
