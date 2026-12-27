@@ -2,7 +2,8 @@ version: "2"
 
 run:
   build-tags: []
-  timeout: 5m
+  # 5m ran out on two cores without a cache, and GitHub drops a cache unused for 7 days.
+  timeout: 15m
 
 linters:
   default: standard
