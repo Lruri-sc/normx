@@ -28,9 +28,10 @@ export class HttpError extends Error {
 
 // The request never got an answer: the panel was unreachable or the timeout passed. fetch
 // words this differently in every browser, so callers show their own message instead.
+export const UNREACHED = 'The panel could not be reached';
 export class NetworkError extends Error {
   constructor(cause: unknown) {
-    super('The panel could not be reached', { cause });
+    super(UNREACHED, { cause });
     this.name = 'NetworkError';
   }
 }

@@ -6,7 +6,7 @@ import {
   handshakesOffTransportGrid,
 } from '@/lib/xray/amneziawg-obfuscation';
 import { createDefaultProxyAccount } from '@/lib/xray/inbound-defaults';
-import { coerceInboundJsonField, type DBInbound } from '@/models/dbinbound';
+import { coerceInboundJsonField, type DbInboundLike } from '@/lib/xray/inbound-from-db';
 import { Protocols } from '@/schemas/primitives';
 
 type JsonRecord = Record<string, unknown>;
@@ -114,7 +114,7 @@ function cloneStreamSettings(value: unknown): string {
  * addresses are node-local). `nodeId === null` targets the local panel; the
  * field is omitted from the wire payload then, matching the add-form adapter.
  */
-export function buildClonePayload(dbInbound: DBInbound, port: number, nodeId: number | null) {
+export function buildClonePayload(dbInbound: DbInboundLike, port: number, nodeId: number | null) {
   // A malformed source coerces to {}, so the clone gets just an empty client list.
   const raw = { ...coerceInboundJsonField(dbInbound.settings), clients: [] };
   const clonedSettings = JSON.stringify(withFreshCredentials(dbInbound.protocol, raw));

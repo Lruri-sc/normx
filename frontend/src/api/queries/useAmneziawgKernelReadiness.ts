@@ -6,10 +6,8 @@ import { keys } from '@/api/queryKeys';
 export type KernelReadiness = Readiness;
 
 async function fetchKernelReadiness(): Promise<KernelReadiness> {
-  const msg = await HttpUtil.get('/panel/api/inbounds/amneziawgKernelReadiness', undefined, {
-    silent: true,
-  });
-  if (!msg?.success) throw new Error(msg?.msg || 'Failed to fetch kernel readiness');
+  const msg = await HttpUtil.get('/panel/api/inbounds/amneziawgKernelReadiness');
+  if (!msg?.success) throw new Error(msg?.reason || 'Failed to fetch kernel readiness');
   return ReadinessSchema.parse(msg.obj);
 }
 

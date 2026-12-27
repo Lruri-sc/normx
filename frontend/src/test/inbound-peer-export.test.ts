@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { BlobReader, TextWriter, ZipReader } from '@zip.js/zip.js';
 
-import { buildInboundPeerArchive } from '@/pages/inbounds/info/peerExport';
+import { buildInboundPeerArchive } from '@/lib/inbounds/peer-export';
 
 const inboundID = 19;
 const serverKey = 'AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=';

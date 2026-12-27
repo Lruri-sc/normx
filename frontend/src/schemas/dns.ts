@@ -3,12 +3,8 @@ import { z } from 'zod';
 import { PortSchema } from '@/schemas/primitives';
 
 export const DnsQueryStrategySchema = z.enum(['UseIP', 'UseIPv4', 'UseIPv6', 'UseSystem']);
-export type DnsQueryStrategy = z.infer<typeof DnsQueryStrategySchema>;
-
 const DnsHostValueSchema = z.union([z.string(), z.array(z.string())]);
 export const DnsHostsSchema = z.record(z.string(), DnsHostValueSchema);
-export type DnsHosts = z.infer<typeof DnsHostsSchema>;
-
 // The schemes Xray dials as a URL; udp:// and udp+local:// came with xray-core 26.12.22 (#7420).
 export function isDnsUrlAddress(address: string): boolean {
   return /^((https|h2c|tcp|udp)(\+local)?|quic\+local):\/\//i.test(address.trim());
@@ -79,11 +75,7 @@ export const DnsServerObjectSchema = z
     }
     return v;
   });
-export type DnsServerObject = z.infer<typeof DnsServerObjectSchema>;
-
 export const DnsServerEntrySchema = z.union([z.string(), DnsServerObjectSchema]);
-export type DnsServerEntry = z.infer<typeof DnsServerEntrySchema>;
-
 const DnsObjectInnerSchema = z.looseObject({
   tag: z.string().optional(),
   hosts: DnsHostsSchema.optional(),
@@ -104,4 +96,3 @@ export const DnsObjectSchema = z.preprocess(
   (val) => renameToKnownKeys(val, Object.keys(DnsObjectInnerSchema.shape)),
   DnsObjectInnerSchema,
 );
-export type DnsObject = z.infer<typeof DnsObjectSchema>;

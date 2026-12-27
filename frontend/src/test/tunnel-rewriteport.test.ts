@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { TunnelInboundSettingsSchema } from '@/schemas/protocols/inbound/tunnel';
 
-// Regression for issue #5516: AntD InputNumber writes null when the Rewrite
-// port field is cleared, which used to crash validation with "Invalid input".
+// #5516: rows hold null for a rewrite port that was cleared, which used to crash validation
+// with "Invalid input".
 describe('TunnelInboundSettingsSchema rewritePort', () => {
   it('accepts null (cleared field) and omits the port', () => {
     const parsed = TunnelInboundSettingsSchema.parse({ rewritePort: null });

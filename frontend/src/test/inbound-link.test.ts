@@ -7,7 +7,6 @@ import {
   genAmneziaWGLink,
   genWireguardConfig,
   genWireguardLink,
-  isPostQuantumLink,
   preferPublicHost,
   resolveAddr,
   wireguardServerPublicKey,
@@ -244,13 +243,7 @@ describe('genAmneziaWGLink vpn:// scheme', () => {
     expect(genAmneziaWGLink({ ...input, peerIndex: 5 })).toBe('');
   });
 
-  // The subscription page's own reverse of the above: recovers a vpn://
-  // link's .conf text for the same copy/download/QR "Config" block
-  // WireGuard already gets there (wireguardConfigFromLink's AmneziaWG
-  // counterpart) -- found missing from that page in production (no
-  // download-config affordance for AmneziaWG links, unlike WireGuard's),
-  // even though every other surface in the panel (InboundInfoModal,
-  // ClientInfoModal, ClientQrModal) already had parity.
+  // The subscription page has only the vpn:// link to offer the .conf file from.
   it('amneziawgConfigFromLink round-trips genAmneziaWGLink byte-identical to genAmneziaWGConfig', () => {
     const link = genAmneziaWGLink(input);
     expect(amneziawgConfigFromLink(link)).toBe(genAmneziaWGConfig(input));
@@ -518,43 +511,5 @@ describe('IPv6 bracket wrapping in share-link authority', () => {
       peerIndex: 0,
     });
     expect(new URL(link).host).toBe('[2001:db8::1]:443');
-  });
-});
-
-describe('isPostQuantumLink', () => {
-  const x25519Key = 'G3cdPSd1-NnlpTbWNSM5vHsT5VNzWfFzYSKwbUMnV1Y';
-  const mlkem768Key = 'A'.repeat(1579);
-
-  function realityLink(extra: Record<string, string> = {}): string {
-    const params = new URLSearchParams({
-      type: 'tcp',
-      encryption: 'none',
-      security: 'reality',
-      pbk: x25519Key,
-      fp: 'chrome',
-      sni: 'example.test',
-      sid: '6ba85179e30d4fc2',
-      ...extra,
-    });
-    return `vless://11111111-2222-4333-8444-555555555555@example.test:443?${params}#reality`;
-  }
-
-  // #6730: the REALITY ML-KEM support hint is a short flag, not a large PQ payload.
-  it('keeps the QR for a plain REALITY link', () => {
-    expect(isPostQuantumLink(realityLink())).toBe(false);
-  });
-
-  it('keeps the QR for VLESS encryption authenticated by an X25519 key', () => {
-    const encryption = `mlkem768x25519plus.native.0rtt.${x25519Key}`;
-    expect(isPostQuantumLink(realityLink({ encryption }))).toBe(false);
-  });
-
-  it('hides the QR for VLESS encryption authenticated by an ML-KEM-768 key', () => {
-    const encryption = `mlkem768x25519plus.native.0rtt.${mlkem768Key}`;
-    expect(isPostQuantumLink(realityLink({ encryption }))).toBe(true);
-  });
-
-  it('hides the QR for a REALITY link carrying an ML-DSA-65 verify key', () => {
-    expect(isPostQuantumLink(realityLink({ pqv: 'B'.repeat(2603) }))).toBe(true);
   });
 });

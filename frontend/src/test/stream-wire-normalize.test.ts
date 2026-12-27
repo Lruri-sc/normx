@@ -23,10 +23,8 @@ describe('validateRealityTarget', () => {
   });
 
   it('rejects host without port', () => {
-    expect(validateRealityTarget('play.google.com')).toBe(
-      'pages.inbounds.form.realityTargetNeedsPort',
-    );
-    expect(validateRealityTarget('')).toBe('pages.inbounds.form.realityTargetRequired');
+    expect(validateRealityTarget('play.google.com')).toBe('realityTargetNeedsPort');
+    expect(validateRealityTarget('')).toBe('realityTargetRequired');
   });
 });
 
@@ -41,18 +39,18 @@ describe('validateRealityClientVer', () => {
   });
 
   it('rejects untrimmed values because the save path ships them verbatim', () => {
-    expect(validateRealityClientVer('26.3.27 ')).toBe('pages.inbounds.form.clientVerInvalid');
-    expect(validateRealityClientVer(' 26.3.27')).toBe('pages.inbounds.form.clientVerInvalid');
-    expect(validateRealityClientVer(' ')).toBe('pages.inbounds.form.clientVerInvalid');
+    expect(validateRealityClientVer('26.3.27 ')).toBe('clientVerInvalid');
+    expect(validateRealityClientVer(' 26.3.27')).toBe('clientVerInvalid');
+    expect(validateRealityClientVer(' ')).toBe('clientVerInvalid');
   });
 
   it('rejects what the core parser rejects', () => {
-    expect(validateRealityClientVer('26.3.27.1')).toBe('pages.inbounds.form.clientVerInvalid');
-    expect(validateRealityClientVer('26.3.256')).toBe('pages.inbounds.form.clientVerInvalid');
-    expect(validateRealityClientVer('v26.3.27')).toBe('pages.inbounds.form.clientVerInvalid');
-    expect(validateRealityClientVer('26..27')).toBe('pages.inbounds.form.clientVerInvalid');
-    expect(validateRealityClientVer('26.3.')).toBe('pages.inbounds.form.clientVerInvalid');
-    expect(validateRealityClientVer('-1.0.0')).toBe('pages.inbounds.form.clientVerInvalid');
+    expect(validateRealityClientVer('26.3.27.1')).toBe('clientVerInvalid');
+    expect(validateRealityClientVer('26.3.256')).toBe('clientVerInvalid');
+    expect(validateRealityClientVer('v26.3.27')).toBe('clientVerInvalid');
+    expect(validateRealityClientVer('26..27')).toBe('clientVerInvalid');
+    expect(validateRealityClientVer('26.3.')).toBe('clientVerInvalid');
+    expect(validateRealityClientVer('-1.0.0')).toBe('clientVerInvalid');
   });
 });
 
@@ -65,26 +63,18 @@ describe('validateRealityMaxClientVer', () => {
   });
 
   it('rejects a max below the min, the stale-placeholder trap included', () => {
-    expect(validateRealityMaxClientVer('25.9.11', '26.3.27')).toBe(
-      'pages.inbounds.form.maxClientVerBelowMin',
-    );
-    expect(validateRealityMaxClientVer('26.3.26', '26.3.27')).toBe(
-      'pages.inbounds.form.maxClientVerBelowMin',
-    );
+    expect(validateRealityMaxClientVer('25.9.11', '26.3.27')).toBe('maxClientVerBelowMin');
+    expect(validateRealityMaxClientVer('26.3.26', '26.3.27')).toBe('maxClientVerBelowMin');
   });
 
   it('pads short versions like the core does before comparing', () => {
     expect(validateRealityMaxClientVer('26', '26.0.0')).toBeUndefined();
-    expect(validateRealityMaxClientVer('26', '26.3')).toBe(
-      'pages.inbounds.form.maxClientVerBelowMin',
-    );
+    expect(validateRealityMaxClientVer('26', '26.3')).toBe('maxClientVerBelowMin');
   });
 
   it('reports format errors before range errors and skips a malformed min', () => {
     expect(validateRealityMaxClientVer('25.9', 'not-a-version')).toBeUndefined();
-    expect(validateRealityMaxClientVer('nope', '26.3.27')).toBe(
-      'pages.inbounds.form.clientVerInvalid',
-    );
+    expect(validateRealityMaxClientVer('nope', '26.3.27')).toBe('clientVerInvalid');
   });
 });
 

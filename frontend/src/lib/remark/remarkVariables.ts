@@ -13,8 +13,6 @@ export interface RemarkVar {
   sample: string;
 }
 
-export const REMARK_VAR_GROUPS: RemarkVarGroup[] = ['client', 'traffic', 'time', 'connection'];
-
 export const REMARK_VARIABLES: RemarkVar[] = [
   // Client identity
   { token: 'EMAIL', group: 'client', sample: 'john' },
@@ -61,16 +59,7 @@ export const SUBSCRIPTION_METADATA_VARIABLES: RemarkVar[] = REMARK_VARIABLES.fil
     v.token === 'SUB_ID',
 );
 
-const SAMPLE_BY_TOKEN: Record<string, string> = Object.fromEntries(
-  REMARK_VARIABLES.map((v) => [v.token, v.sample]),
-);
-
 const TOKEN_RE = /\{\{([A-Z_]+)\}\}/g;
-
-/** wrapToken("EMAIL") → "{{EMAIL}}". */
-export function wrapToken(token: string): string {
-  return `{{${token}}}`;
-}
 
 /** Whether a remark string uses any {{VAR}} token at all. */
 export function hasRemarkTokens(template: string): boolean {
@@ -89,9 +78,9 @@ export function previewRemark(
   keepUnknown = false,
 ): string {
   if (!hasRemarkTokens(template)) return template;
-  const allowed = new Set(variables.map((v) => v.token));
-  return template.replace(TOKEN_RE, (match, tok: string) => {
-    if (!allowed.has(tok)) return keepUnknown ? match : '';
-    return SAMPLE_BY_TOKEN[tok] ?? '';
-  });
+  const samples = new Map(variables.map((v) => [v.token, v.sample]));
+  return template.replace(
+    TOKEN_RE,
+    (match, tok: string) => samples.get(tok) ?? (keepUnknown ? match : ''),
+  );
 }

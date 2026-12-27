@@ -9,7 +9,7 @@ import {
   type MasqueInboundSettings,
 } from '@/schemas/protocols/inbound/masque';
 import type { MixedInboundSettings } from '@/schemas/protocols/inbound/mixed';
-import type { MtprotoClient, MtprotoInboundSettings } from '@/schemas/protocols/inbound/mtproto';
+import type { MtprotoInboundSettings } from '@/schemas/protocols/inbound/mtproto';
 import type { ShadowsocksInboundSettings } from '@/schemas/protocols/inbound/shadowsocks';
 import type { TrojanInboundSettings } from '@/schemas/protocols/inbound/trojan';
 import type { TuicInboundSettings } from '@/schemas/protocols/inbound/tuic';
@@ -19,10 +19,7 @@ import type { VlessInboundSettings } from '@/schemas/protocols/inbound/vless';
 import type { VmessInboundSettings } from '@/schemas/protocols/inbound/vmess';
 import type { WireguardInboundSettings } from '@/schemas/protocols/inbound/wireguard';
 
-// Inbound-settings factories. Each returns a Zod-parsable wire-shape with
-// schema defaults already applied — no class instance, no XrayCommonClass.
-// Callers (form modals via Step 4, InboundsPage clone via Step 5) call
-// these instead of the legacy `Inbound.Settings.getSettings(protocol)`.
+// What a new inbound of each protocol starts with: the wire shape, schema defaults applied.
 
 export function createDefaultVlessInboundSettings(): VlessInboundSettings {
   return {
@@ -115,15 +112,6 @@ export function createDefaultMtprotoInboundSettings(): MtprotoInboundSettings {
   };
 }
 
-// createDefaultMtprotoClient seeds a new MTProto client with a fresh FakeTLS
-// secret fronting the given domain. Mirrors the WireGuard client default: the
-// backend re-derives the secret on save, so this is only for immediate display.
-export function createDefaultMtprotoClient(domain: string): Partial<MtprotoClient> {
-  return {
-    secret: generateMtprotoSecret(domain || 'www.cloudflare.com'),
-  };
-}
-
 export function createDefaultTunnelInboundSettings(): TunnelInboundSettings {
   return {
     portMap: {},
@@ -151,16 +139,8 @@ export interface WireguardInboundSeed {
   subnetCidr?: number;
 }
 
-// WireGuard is multi-client now: a new inbound holds only the server identity
-// (secretKey/mtu) and starts with no clients. Clients (peers) are added later
-// through the client modal, which generates each one's keypair and a unique
-// tunnel address. peers stays empty for backward-compatible parsing.
-//
-// subnetIp/subnetCidr default to 10.0.0.0/24 here — the same value the Go
-// backend has always fallen back to for an inbound with no clients yet — so
-// a freshly created inbound shows an explicit, editable value from the
-// start (matching AmneziaWG's own subnet field), rather than an empty one
-// that silently relies on server-side inference until an admin fills it in.
+// Peers arrive as clients later; `peers` stays only so that older rows still parse. The subnet
+// is the one the backend falls back to, written out so that it can be seen and changed.
 export function createDefaultWireguardInboundSettings(
   seed: WireguardInboundSeed = {},
 ): WireguardInboundSettings {

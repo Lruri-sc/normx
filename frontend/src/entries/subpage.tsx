@@ -1,29 +1,25 @@
 import { createRoot } from 'react-dom/client';
-import { message } from 'antd';
-import 'antd/dist/reset.css';
 
-import { readyI18n } from '@/i18n/react';
-import { AntdRootConfig } from '@/i18n/AntdRootConfig';
-import { ThemeProvider } from '@/hooks/useTheme';
-import { QueryProvider } from '@/api/QueryProvider';
-import SubPage from '@/pages/sub/SubPage';
+import { deviceOf, guestOf } from '@/app/data/guest';
+import { Guest } from '@/app/pages/guest';
+import { recoverFromUpdates } from '@/app/recover';
+import '@/app/ui/css/index.css';
+import { taste } from '@/app/ui/format';
+import { startLang } from '@/app/ui/lang';
+import { startTheme } from '@/app/ui/theme';
 
-const messageContainer = document.getElementById('message');
-if (messageContainer) {
-  message.config({ getContainer: () => messageContainer });
+recoverFromUpdates(import.meta.url);
+startLang('subLang');
+startTheme();
+
+const data = window.__SUB_PAGE_DATA__ ?? {};
+taste.set({ calendar: data.datepicker ?? 'gregorian' });
+const root = document.getElementById('app');
+if (root) {
+  createRoot(root).render(
+    <Guest
+      mine={guestOf(data, Date.now())}
+      device={deviceOf(navigator.userAgent, navigator.maxTouchPoints)}
+    />,
+  );
 }
-
-readyI18n('subscription').then(() => {
-  const root = document.getElementById('app');
-  if (root) {
-    createRoot(root).render(
-      <AntdRootConfig>
-        <ThemeProvider>
-          <QueryProvider>
-            <SubPage />
-          </QueryProvider>
-        </ThemeProvider>
-      </AntdRootConfig>,
-    );
-  }
-});

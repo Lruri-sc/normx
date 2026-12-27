@@ -38,7 +38,7 @@ export interface ClientUsageHistoryInfo {
 const num = (value: unknown, fallback = 0): number =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 
-// The backend omits empty collections; the modal always wants real arrays.
+// The backend omits empty collections; the page wants real arrays.
 export function normalizeClientUsageHistory(raw: unknown): ClientUsageHistoryInfo {
   const obj = (raw ?? {}) as Record<string, unknown>;
   const rows = (value: unknown): Array<Record<string, unknown>> =>

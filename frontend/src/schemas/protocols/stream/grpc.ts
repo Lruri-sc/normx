@@ -8,4 +8,3 @@ export const GrpcStreamSettingsSchema = z.object({
   authority: z.string().default(''),
   multiMode: z.boolean().default(false),
 });
-export type GrpcStreamSettings = z.infer<typeof GrpcStreamSettingsSchema>;

@@ -1,0 +1,214 @@
+/* 设置。电脑上分类和内容并排；手机上先看分类，点进去才是内容 */
+.hero.under {
+  display: none;
+}
+.prefs {
+  padding-top: var(--s3);
+  align-items: start;
+}
+.cats {
+  position: sticky;
+  top: 80px;
+  grid-column: 1 / span 2;
+  display: grid;
+  justify-items: start;
+}
+.cats .tab {
+  align-items: flex-start;
+}
+.prefs > div {
+  grid-column: 3 / -1;
+}
+.group + .group {
+  margin-top: 48px;
+}
+.group > h2 {
+  margin-bottom: var(--s1);
+}
+.group > .row:first-child {
+  margin-top: -6px;
+}
+.group > .note {
+  margin-top: var(--s3);
+  font-size: var(--t2);
+}
+.mx {
+  width: 100%;
+  border-spacing: 0;
+}
+.mx :is(th, td) {
+  height: 56px;
+  padding: 0;
+  font-size: var(--t2);
+  font-weight: 400;
+  text-align: start;
+}
+.mx thead :is(th, td) {
+  height: 44px;
+}
+.mx :is(tbody td, thead th) {
+  width: 120px;
+  text-align: end;
+}
+.mx tbody tr:hover > * {
+  background: var(--surface);
+}
+.mx tbody tr:hover > :first-child {
+  border-radius: var(--r) 0 0 var(--r);
+  box-shadow: calc(var(--s3) * -1) 0 0 var(--surface);
+}
+.mx tbody tr:hover > :last-child {
+  border-radius: 0 var(--r) var(--r) 0;
+  box-shadow: var(--s3) 0 0 var(--surface);
+}
+.dot {
+  width: 100%;
+  height: 56px;
+  display: grid;
+  align-items: center;
+  justify-items: end;
+}
+.dot .tick {
+  transition:
+    background 0.15s,
+    transform 0.15s var(--ease);
+}
+.dot:hover .tick {
+  transform: scale(1.1);
+}
+
+/* 看着图挑：全部摆出来，选中的名字反白 */
+.row:has(> .gallery) {
+  gap: var(--s3);
+  padding-top: 15px;
+}
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s4) var(--s5);
+}
+.gallery button {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+.gallery button > :first-child {
+  width: 100%;
+  height: 72px;
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: var(--s2);
+}
+.gallery canvas {
+  width: 100%;
+  height: 100%;
+}
+.gallery button > :last-child {
+  padding: 3px 14px;
+  border-radius: var(--pill);
+  color: var(--ink-2);
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.gallery [aria-pressed='false']:hover > :last-child {
+  color: var(--ink);
+}
+.gallery [aria-pressed='true'] > :last-child {
+  background: var(--ink);
+  color: var(--canvas);
+}
+
+/* 挑一个、搜到的、日志 */
+.picks {
+  display: grid;
+}
+.pick {
+  width: calc(100% + 2 * var(--s3));
+  margin: 0 calc(var(--s3) * -1);
+  padding: 14px var(--s3);
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: center;
+  column-gap: var(--s5);
+  border-radius: var(--r);
+  transition: background 0.15s;
+}
+.pick:hover,
+.pick[aria-current='true'] {
+  background: var(--surface);
+}
+.pick b {
+  display: block;
+  font-size: var(--t3);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.pick > :first-child {
+  grid-column: 1 / span 4;
+}
+.pick > small {
+  grid-column: 5 / -1;
+}
+.pick small {
+  color: var(--ink-2);
+  font-size: var(--t1);
+}
+/* 搜到的：名字、在哪儿、现在是多少 */
+.hit {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-block: 8px;
+}
+.hit > :is(.nm, .val) {
+  grid-column: auto;
+}
+.hit .val {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+.chips + .row {
+  margin-top: var(--s1);
+}
+.log {
+  margin-top: var(--s3);
+}
+.logs h2 {
+  margin-top: var(--s5);
+  font-size: var(--t2);
+}
+.logs h2 + .log {
+  margin-top: var(--s1);
+}
+.log .link {
+  position: relative;
+  min-height: 0;
+}
+.log .link::after {
+  content: '';
+  position: absolute;
+  inset: -12px;
+}
+.log li {
+  min-height: 36px;
+  padding: 6px 0;
+  display: grid;
+  grid-template-columns: 88px 88px minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--s4);
+  font-variant-numeric: tabular-nums;
+}
+.log li > :last-child {
+  overflow-wrap: anywhere;
+}
+.log.access li {
+  grid-template-columns: 88px 120px 280px minmax(0, 1fr);
+}
+.log time {
+  color: var(--ink-2);
+}
+.minted {
+  margin-top: var(--s4);
+}

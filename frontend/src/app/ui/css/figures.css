@@ -1,0 +1,294 @@
+/* 数字：标签、大字、说明 */
+.stat {
+  display: grid;
+  align-content: start;
+}
+.stat > span {
+  display: block;
+  font-size: var(--t1);
+  line-height: 20px;
+  color: var(--ink-2);
+}
+.stat .v {
+  display: block;
+  font-size: var(--t5);
+  line-height: 48px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.v small {
+  margin-inline-start: 5px;
+  font-size: var(--t3);
+  line-height: 1;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.v .pc {
+  margin-inline-start: 1px;
+}
+.lead {
+  margin-inline-start: -0.07em;
+}
+.unseen {
+  visibility: hidden;
+}
+.tile .k {
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.32em;
+  transition:
+    text-decoration-color 0.15s,
+    color 0.15s;
+}
+.tile:hover .k,
+.tile[aria-pressed='true'] .k {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
+.vitals {
+  margin-top: var(--s5);
+  row-gap: var(--s5);
+}
+.vitals.five {
+  margin-bottom: var(--s6);
+}
+.stat .g {
+  height: 16px;
+  margin: 6px 0 var(--s2);
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+/* 比例用图里的深灰，走势用浅灰：一直很平的走势才不会看成用满了 */
+.mini {
+  flex: none;
+  fill: var(--ink);
+  opacity: 0.28;
+}
+.meter {
+  display: block;
+  width: 100%;
+  height: 8px;
+  background: var(--wash);
+}
+.note + .meter {
+  margin-top: 12px;
+}
+.meter.bare {
+  background: none;
+}
+.meter > i {
+  display: block;
+  min-width: 2px;
+  height: 100%;
+  background: var(--ink);
+  opacity: 0.62;
+  transition: width 0.3s var(--ease);
+}
+.meter:is(.warn, .bad) > i {
+  background: currentColor;
+  opacity: 1;
+}
+
+/* 波形图 */
+.head > div:first-child {
+  grid-column: 1 / span 4;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s5);
+}
+.head > .tabs {
+  grid-column: 5 / -1;
+  align-self: end;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  margin-bottom: -12px;
+}
+.key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-inline-end: 6px;
+  background: var(--ink);
+  opacity: 0.62;
+}
+.key.low {
+  opacity: 0.28;
+}
+/* 图例和图是同一种画法 */
+.key:is([data-as='area'], [data-as='bars']) {
+  opacity: 0.86;
+}
+.key[data-as='line'] {
+  width: 8px;
+  height: 8px;
+  margin-bottom: 1px;
+  border-radius: 50%;
+  opacity: 1;
+}
+.key.low[data-as='line'] {
+  opacity: 0.48;
+}
+.key.low:is([data-as='area'], [data-as='bars']) {
+  opacity: 0.24;
+}
+.key[data-as='dots'] {
+  width: 11px;
+  height: 11px;
+  margin-bottom: -1px;
+  background: radial-gradient(circle at 2px 2px, var(--ink) 1.7px, transparent 2.2px) 0 0 / 7px 7px;
+  opacity: 1;
+}
+.key.low[data-as='dots'] {
+  opacity: 0.4;
+}
+.wave {
+  margin-top: var(--s4);
+}
+/* 从窗口左边一路画到此刻，圆点停在正文的右边线上 */
+.wave[data-as='line'] {
+  padding-inline-end: max(var(--s5), calc(50% - 520px));
+}
+:is(.wave, .lane) canvas {
+  width: 100%;
+  height: 224px;
+  color: var(--ink);
+  touch-action: pan-y;
+}
+.wave canvas:focus-visible {
+  outline-offset: -3px;
+}
+.axis {
+  position: relative;
+  height: 20px;
+  margin-top: var(--s2);
+  font-size: var(--t1);
+  line-height: 20px;
+  color: var(--ink-2);
+}
+.axis > * {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  transition: opacity 0.15s;
+}
+.axis b {
+  font-weight: 600;
+  color: var(--ink);
+  opacity: 0;
+}
+.axis.reading span {
+  opacity: 0;
+}
+.axis.reading b {
+  opacity: 1;
+}
+
+/* 点阵右上角：一个点是多少 */
+.head > .scale {
+  grid-area: 1 / 5 / auto / -1;
+  justify-self: end;
+  font-size: var(--t1);
+  line-height: 20px;
+  color: var(--ink-2);
+}
+.scale + .tabs {
+  grid-row: 1;
+}
+/* 分行：数字在左，自己的那一条在右；最后一行是时间 */
+.lanes {
+  display: grid;
+  gap: var(--s5);
+}
+.lane > :first-child {
+  grid-column: 1 / span 2;
+}
+.lane > :last-child {
+  grid-column: 3 / -1;
+}
+.lane canvas {
+  height: 88px;
+}
+/* 只有一条时占两行的高度，换指标时下面的仪表不会跳 */
+.lanes.only canvas {
+  height: 216px;
+}
+.lane.last {
+  align-items: center;
+  margin-top: -28px;
+}
+.lane .axis {
+  margin: 0;
+}
+.lane .tabs {
+  flex-wrap: nowrap;
+}
+
+/* 规格：左边是什么，右边是多少 */
+.specs {
+  padding-top: var(--s6);
+}
+.hero + .specs,
+.wrap:has(> .hero) + .specs {
+  padding-top: var(--s4);
+}
+.wrap:has(> .flow) + .specs {
+  padding-top: var(--s6);
+}
+.spec {
+  align-items: first baseline;
+}
+.spec + .spec {
+  margin-top: var(--s6);
+}
+/* 一行行的内容自己带着上下留白，小节之间少留一点 */
+.spec:has(> div > :is(.row, .choose):last-child) + .spec {
+  margin-top: 48px;
+}
+.spec > h2 {
+  position: sticky;
+  top: 88px;
+  grid-column: 1 / span 2;
+}
+.spec > div {
+  grid-column: 3 / -1;
+}
+h2 {
+  font-size: var(--t3);
+  line-height: 28px;
+  font-weight: 600;
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s4) var(--s5);
+}
+.facts .wide {
+  grid-column: span 2;
+}
+/* 筛用户的条件：十个词，两排摆完 */
+.sift {
+  margin: var(--s3) 0 var(--s4);
+}
+.sift .facts {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.list > .note .link {
+  margin-inline-start: var(--s2);
+}
+dt {
+  font-size: var(--t1);
+  line-height: 20px;
+  color: var(--ink-2);
+}
+dd {
+  font-size: var(--t3);
+  line-height: 32px;
+  white-space: nowrap;
+}
+.spec .acts:not(.foot) {
+  margin-top: 12px;
+}

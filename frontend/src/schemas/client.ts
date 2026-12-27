@@ -1,10 +1,6 @@
 import { z } from 'zod';
 import { OptionalClientKeepAliveSchema } from '@/schemas/primitives/keepalive';
 
-const nullableStringArray = z
-  .array(z.string())
-  .nullable()
-  .transform((v) => v ?? []);
 const nullableNumberArray = z
   .array(z.number())
   .nullable()
@@ -123,8 +119,6 @@ export const TuicServerOptionSchema = z
   })
   .loose();
 
-export type TuicServerOption = z.infer<typeof TuicServerOptionSchema>;
-
 export const InboundOptionSchema = z
   .object({
     id: z.number(),
@@ -158,36 +152,6 @@ export const InboundOptionSchema = z
   .loose();
 
 export const InboundOptionsSchema = z.array(InboundOptionSchema);
-
-// The *Count fields are exact; the email arrays stop at the server's cap and
-// only feed the hover popovers, so never derive a counter from their length.
-export const ClientsSummarySchema = z.object({
-  total: z.number(),
-  active: z.number(),
-  onlineCount: z.number().optional().default(0),
-  depletedCount: z.number().optional().default(0),
-  expiringCount: z.number().optional().default(0),
-  deactiveCount: z.number().optional().default(0),
-  online: nullableStringArray,
-  depleted: nullableStringArray,
-  expiring: nullableStringArray,
-  deactive: nullableStringArray,
-});
-
-const nullableClientArray = z
-  .array(ClientRecordSchema)
-  .nullable()
-  .transform((v) => v ?? []);
-
-export const ClientPageResponseSchema = z.object({
-  items: nullableClientArray,
-  total: z.number(),
-  filtered: z.number(),
-  page: z.number(),
-  pageSize: z.number(),
-  summary: ClientsSummarySchema.nullable().optional(),
-  groups: nullableStringArray.optional(),
-});
 
 // A per-client external link surfaced in the client's subscription:
 // kind=link is a single share link, kind=subscription is a remote sub URL.
@@ -223,104 +187,6 @@ export const ClientHydrateSchema = z.object({
   tunnelAllowedIPs: z.record(z.number().int(), z.string()).optional(),
 });
 
-export const BulkAdjustResultSchema = z.object({
-  skippedCount: z.number().optional(),
-  adjusted: z.number(),
-  skipped: z.array(z.object({ email: z.string(), reason: z.string() })).optional(),
-  externalLinks: z
-    .object({ added: z.number().int(), skipped: z.number().int(), errors: z.number().int() })
-    .optional(),
-});
-
-export const BulkDeleteResultSchema = z.object({
-  skippedCount: z.number().optional(),
-  deleted: z.number(),
-  skipped: z.array(z.object({ email: z.string(), reason: z.string() })).optional(),
-});
-
-export const BulkSetEnableResultSchema = z.object({
-  changed: z.number(),
-  skipped: z.array(z.object({ email: z.string(), reason: z.string() })).optional(),
-});
-
-export const BulkCreateResultSchema = z.object({
-  created: z.number(),
-  skipped: z.array(z.object({ email: z.string(), reason: z.string() })).optional(),
-});
-
-export const DelDepletedResultSchema = z.object({
-  deleted: z.number().optional(),
-});
-
-export const BulkAttachResultSchema = z.object({
-  attached: z
-    .array(z.string())
-    .nullable()
-    .transform((v) => v ?? []),
-  skipped: z
-    .array(z.string())
-    .nullable()
-    .transform((v) => v ?? []),
-  errors: z
-    .array(z.string())
-    .nullable()
-    .transform((v) => v ?? []),
-});
-
-export const BulkDetachResultSchema = z.object({
-  detached: z
-    .array(z.string())
-    .nullable()
-    .transform((v) => v ?? []),
-  skipped: z
-    .array(z.string())
-    .nullable()
-    .transform((v) => v ?? []),
-  errors: z
-    .array(z.string())
-    .nullable()
-    .transform((v) => v ?? []),
-});
-
-export const OnlinesSchema = nullableStringArray;
-
-export const OnlineByNodeSchema = z
-  .record(z.string(), nullableStringArray)
-  .nullable()
-  .transform((v) => v ?? {});
-
-export const ActiveInboundsByNodeSchema = z
-  .record(z.string(), z.array(z.string()).nullable())
-  .nullable()
-  .transform((v) => v ?? {});
-
-export const GroupSummarySchema = z.object({
-  id: z.number(),
-  name: z.string(),
-  clientCount: z.number(),
-  hostGroupIds: z
-    .array(z.string())
-    .nullish()
-    .transform((v) => v ?? []),
-  trafficUsed: z
-    .number()
-    .nullable()
-    .transform((v) => v ?? 0),
-  up: z
-    .number()
-    .nullable()
-    .transform((v) => v ?? 0),
-  down: z
-    .number()
-    .nullable()
-    .transform((v) => v ?? 0),
-});
-
-export const GroupSummaryListSchema = z
-  .array(GroupSummarySchema)
-  .nullable()
-  .transform((v) => v ?? []);
-
 export function hasForbiddenClientChars(value: string): boolean {
   if (value.includes('/') || value.includes('\\') || value.includes(' ')) return true;
   for (let i = 0; i < value.length; i++) {
@@ -330,117 +196,9 @@ export function hasForbiddenClientChars(value: string): boolean {
   return false;
 }
 
-export const ClientFormSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .min(1, 'pages.clients.email')
-    .refine((v) => v !== '.' && v !== '..', 'pages.clients.emailReservedName')
-    .refine((v) => !hasForbiddenClientChars(v), 'pages.clients.emailInvalidChars'),
-  subId: z.string().refine((v) => !hasForbiddenClientChars(v), 'pages.clients.subIdInvalidChars'),
-  uuid: z.string(),
-  password: z.string(),
-  auth: z.string(),
-  flow: z.string(),
-  security: z.string(),
-  // Host rules the client is bound to; null/omitted preserves, empty clears.
-  clientHostRuleIds: z.array(z.number().int()).nullable().optional(),
-  reverseTag: z.string(),
-  totalGB: z.number().min(0),
-  delayedStart: z.boolean(),
-  delayedDays: z.number().min(0),
-  reset: z.number().int().min(0),
-  resetDay: z.number().int().min(0).max(31),
-  resetWeekday: z.number().int().min(0).max(7),
-  resetMax: z.number().int().min(0),
-  trafficReset: z.enum(['never', 'hourly', 'daily', 'weekly', 'monthly']),
-  trafficResetDay: z.number().int().min(1).max(31),
-  limitIp: z.number().int().min(0),
-  limitHwid: z.number().int().min(0),
-  tgId: z.number().int().min(0),
-  group: z.string(),
-  comment: z.string(),
-  enable: z.boolean(),
-  inboundIds: z.array(z.number()),
-});
-
-export const ClientCreateFormSchema = ClientFormSchema.extend({
-  inboundIds: z.array(z.number()).min(1, 'pages.clients.selectInbound'),
-});
-
-export const ClientBulkAdjustFormSchema = z
-  .object({
-    addDays: z.number().int(),
-    addGB: z.number(),
-    flow: z.string().optional().default(''),
-    limitHwid: z.number().int().min(0).nullable().optional(),
-    adTag: z.string().optional().default(''),
-  })
-  .refine(
-    (v) =>
-      v.addDays !== 0 ||
-      v.addGB !== 0 ||
-      v.flow !== '' ||
-      (v.limitHwid !== undefined && v.limitHwid !== null) ||
-      (v.adTag !== undefined && v.adTag.trim() !== ''),
-    {
-      error: 'pages.clients.bulkAdjustNothing',
-    },
-  )
-  .refine(
-    (v) => {
-      const tag = v.adTag?.trim();
-      if (!tag || tag === 'none') return true;
-      return /^[0-9a-fA-F]{32}$/.test(tag);
-    },
-    {
-      error: 'pages.inbounds.form.mtgAdTagInvalid',
-      path: ['adTag'],
-    },
-  );
-
-export const ClientBulkAddFormSchema = z.object({
-  emailMethod: z.number().int().min(0).max(4),
-  firstNum: z.number().int().min(1),
-  lastNum: z.number().int().min(1),
-  emailPrefix: z.string(),
-  emailPostfix: z.string(),
-  quantity: z.number().int().min(1).max(1000),
-  subId: z.string(),
-  group: z.string(),
-  comment: z.string(),
-  flow: z.string(),
-  limitIp: z.number().int().min(0),
-  limitHwid: z.number().int().min(0),
-  totalGB: z.number().min(0),
-  expiryTime: z.number(),
-  reset: z.number().int().min(0),
-  resetDay: z.number().int().min(0).max(31),
-  resetWeekday: z.number().int().min(0).max(7),
-  resetMax: z.number().int().min(0),
-  trafficReset: z.enum(['never', 'hourly', 'daily', 'weekly', 'monthly']).optional(),
-  trafficResetDay: z.number().int().min(1).max(31).optional(),
-  inboundIds: z.array(z.number()).min(1, 'pages.clients.selectInbound'),
-});
-
 export type ClientRecord = z.infer<typeof ClientRecordSchema>;
 export type ClientTraffic = z.infer<typeof ClientTrafficSchema>;
 export type InboundOption = z.infer<typeof InboundOptionSchema>;
-export type ExternalLink = z.infer<typeof ExternalLinkSchema>;
-export type ClientsSummary = z.infer<typeof ClientsSummarySchema>;
-export type ClientPageResponse = z.infer<typeof ClientPageResponseSchema>;
-export type ClientHydrate = z.infer<typeof ClientHydrateSchema>;
-export type BulkAdjustResult = z.infer<typeof BulkAdjustResultSchema>;
-export type BulkDeleteResult = z.infer<typeof BulkDeleteResultSchema>;
-export type BulkSetEnableResult = z.infer<typeof BulkSetEnableResultSchema>;
-export type BulkCreateResult = z.infer<typeof BulkCreateResultSchema>;
-export type BulkAttachResult = z.infer<typeof BulkAttachResultSchema>;
-export type BulkDetachResult = z.infer<typeof BulkDetachResultSchema>;
-export type ClientBulkAddFormValues = z.infer<typeof ClientBulkAddFormSchema>;
-export type ClientBulkAdjustFormValues = z.infer<typeof ClientBulkAdjustFormSchema>;
-export type ClientFormValues = z.infer<typeof ClientFormSchema>;
-export type GroupSummary = z.infer<typeof GroupSummarySchema>;
-
 export const WireguardDeviceSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -461,5 +219,4 @@ export const WireguardDevicesSchema = z.object({
   ),
 });
 
-export type WireguardDevice = z.infer<typeof WireguardDeviceSchema>;
 export type WireguardDevices = z.infer<typeof WireguardDevicesSchema>;

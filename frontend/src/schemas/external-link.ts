@@ -21,7 +21,7 @@ export const ExternalShareLinkValueSchema = z
   .refine(
     (value) =>
       value === '' || SHARE_LINK_SCHEMES.some((scheme) => value.startsWith(`${scheme}://`)),
-    'pages.clients.externalLinkInvalid',
+    'externalLinkInvalid',
   );
 export const ExternalSubscriptionValueSchema = z
   .string()
@@ -34,7 +34,7 @@ export const ExternalSubscriptionValueSchema = z
     } catch {
       return false;
     }
-  }, 'pages.clients.externalSubscriptionInvalid');
+  }, 'externalSubscriptionInvalid');
 
 export const ExternalLinkInputSchema = z
   .object({
@@ -53,20 +53,4 @@ export const ExternalLinkInputSchema = z
       ctx.addIssue({ code: 'custom', path: ['value'], message: result.error.issues[0].message });
   });
 
-export const ExternalLinkFormSchema = ExternalLinkInputSchema.safeExtend({
-  lastFetchAt: z.number(),
-  lastFetchError: z.string(),
-});
-export const ExternalLinksFormSchema = z.object({ externalLinks: z.array(ExternalLinkFormSchema) });
-export const ExternalLinksAppendSchema = z.object({
-  externalLinks: z
-    .array(ExternalLinkInputSchema)
-    .refine(
-      (rows) => rows.some((row) => row.value !== ''),
-      'pages.clients.bulkAppendLinksRequired',
-    ),
-});
-
 export type ExternalLinkInput = z.infer<typeof ExternalLinkInputSchema>;
-export type ExternalLinkRow = z.infer<typeof ExternalLinkFormSchema>;
-export type ExternalLinksFormValues = z.infer<typeof ExternalLinksFormSchema>;

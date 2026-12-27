@@ -1,5 +1,3 @@
-import type { TFunction } from 'i18next';
-
 /** Xray splits `echConfigList` on the first '+' into ECH target domain and DoH URL. */
 export const ECH_DOH_SEPARATOR = '+';
 
@@ -100,14 +98,6 @@ function normalizeDohUrl(raw: string): string | null {
   return `${scheme}://${url.slice(match[0].length)}`;
 }
 
-export function formatDynamicEch(domain: string, dohUrl: string): string | null {
-  const d = domain.trim();
-  const u = normalizeDohUrl(dohUrl);
-  if (!DOMAIN_RE.test(d) || d.includes(ECH_DOH_SEPARATOR)) return null;
-  if (!u) return null;
-  return `${d}${ECH_DOH_SEPARATOR}${u}`;
-}
-
 export function parseDynamicEch(value: string): { domain: string; dohUrl: string } | null {
   const raw = value.trim();
   const split = raw.indexOf(ECH_DOH_SEPARATOR);
@@ -118,64 +108,4 @@ export function parseDynamicEch(value: string): { domain: string; dohUrl: string
   return { domain, dohUrl };
 }
 
-export function isSupportedDohUrl(url: string): boolean {
-  return normalizeDohUrl(url) !== null;
-}
-
-interface PresetOption {
-  value: string;
-  label: string;
-}
-
-export function dohEndpointOptions(t: TFunction): { label: string; options: PresetOption[] }[] {
-  const groupLabels: Record<(typeof DOH_ENDPOINT_GROUPS)[number]['key'], string> = {
-    china: t('pages.inbounds.form.echDohGroup.china'),
-    global: t('pages.inbounds.form.echDohGroup.global'),
-    europe: t('pages.inbounds.form.echDohGroup.europe'),
-    udp: t('pages.inbounds.form.echDohGroup.udp'),
-  };
-  const recommended = t('pages.inbounds.form.echRecommended');
-  return DOH_ENDPOINT_GROUPS.map((group) => ({
-    label: groupLabels[group.key],
-    options: group.endpoints.map((e) => ({
-      value: e.value,
-      label:
-        'recommended' in e && e.recommended
-          ? `${e.brand} — ${recommended} · ${e.value}`
-          : `${e.brand} · ${e.value}`,
-    })),
-  }));
-}
-
-export function echDomainOptions(t: TFunction): PresetOption[] {
-  const recommended = t('pages.inbounds.form.echRecommended');
-  return ECH_DOMAIN_PRESETS.map((d) => ({
-    value: d.value,
-    label:
-      'recommended' in d && d.recommended
-        ? `${d.value} — ${recommended} · ${d.brand}`
-        : `${d.value} · ${d.brand}`,
-  }));
-}
-
 export const DEFAULT_ECH_PAIR = `${DEFAULT_ECH_DOMAIN}${ECH_DOH_SEPARATOR}${DEFAULT_DOH_ENDPOINT}`;
-
-/** Ready-made pairs for the single preset dropdown, grouped by target front. */
-export function pairPresetOptions(t: TFunction): { label: string; options: PresetOption[] }[] {
-  const recommended = t('pages.inbounds.form.echRecommended');
-  const cloudflare = DOH_ENDPOINT_GROUPS.flatMap((g) => g.endpoints).map((e) => ({
-    value: `${DEFAULT_ECH_DOMAIN}${ECH_DOH_SEPARATOR}${e.value}`,
-    label:
-      'recommended' in e && e.recommended
-        ? `${e.brand} · ${e.value} — ${recommended}`
-        : `${e.brand} · ${e.value}`,
-  }));
-  const others = ECH_DOMAIN_PRESETS.filter((d) => d.value !== DEFAULT_ECH_DOMAIN).map((d) => ({
-    value: `${d.value}${ECH_DOH_SEPARATOR}${DEFAULT_DOH_ENDPOINT}`,
-    label: `${d.value} · ${d.brand}`,
-  }));
-  return [
-    { label: t('pages.inbounds.form.echDynamicTitle'), options: cloudflare },
-    { label: t('pages.inbounds.form.echPresetOtherDomains'), options: others },
-  ];
-}

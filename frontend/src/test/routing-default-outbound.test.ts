@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { XraySettingsValue } from '@/hooks/useXraySetting';
+import type { XraySettingsValue } from '@/api/xray-config';
 import { effectiveDefaultOutbound } from '@/lib/xray/outbound-availability';
-import { setDefaultOutboundTag } from '@/pages/xray/basics/helpers';
+import { setDefaultOutboundTag } from '@/lib/xray/template-edits';
 
 function tpl(
   outbounds: Array<{ tag?: string; protocol?: string; settings?: unknown }>,

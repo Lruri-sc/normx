@@ -261,9 +261,8 @@ describe('generated OpenAPI runtime contracts', () => {
     expect(operation(path, 'head')).toBeDefined();
   });
 
-  it('marks only credential-free routes as public', () => {
+  it('marks only the credential-free route as public', () => {
     expect(operation('/csrf-token', 'get').security).toEqual([]);
-    expect(operation('/sponsors', 'get').security).toEqual([]);
     // CSRFMiddleware needs the session cookie, so these keep the global requirement.
     expect(operation('/login', 'post').security).toBeUndefined();
     expect(operation('/getTwoFactorEnable', 'post').security).toBeUndefined();

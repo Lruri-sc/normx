@@ -2,11 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import outboundGo from '../../../internal/util/link/outbound.go?raw';
-import {
-  ExternalLinksFormSchema,
-  ExternalShareLinkValueSchema,
-  SHARE_LINK_SCHEMES,
-} from '@/schemas/external-link';
+import { ExternalShareLinkValueSchema, SHARE_LINK_SCHEMES } from '@/schemas/external-link';
 
 describe('ExternalShareLinkValueSchema', () => {
   it('knows exactly the schemes the server parser dispatches on', () => {
@@ -40,22 +36,8 @@ describe('ExternalShareLinkValueSchema', () => {
     'refuses %j',
     (value) => {
       expect(ExternalShareLinkValueSchema.safeParse(value).error?.issues[0].message).toBe(
-        'pages.clients.externalLinkInvalid',
+        'externalLinkInvalid',
       );
     },
   );
-
-  it('validates a whole form synchronously', () => {
-    const row = {
-      kind: 'link' as const,
-      value: 'trojan://pw@example.com:443',
-      remark: '',
-      enable: true,
-      expiryTime: 0,
-      namePrefix: '',
-      lastFetchAt: 0,
-      lastFetchError: '',
-    };
-    expect(ExternalLinksFormSchema.safeParse({ externalLinks: [row] }).success).toBe(true);
-  });
 });

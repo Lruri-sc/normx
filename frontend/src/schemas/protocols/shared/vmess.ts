@@ -12,4 +12,3 @@ export const VmessSecuritySchema = z.preprocess(
   (val) => (val === '' || val === 'none' || val === 'zero' ? 'auto' : val),
   VmessSecurityEnum,
 );
-export type VmessSecurity = z.infer<typeof VmessSecurityEnum>;

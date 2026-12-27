@@ -5,7 +5,7 @@ import {
   loadHappRouting,
   parseHappRoutingJson,
   parseHappRoutingList,
-} from '@/pages/settings/happRoutingEditor';
+} from '@/lib/settings/happ-routing';
 
 const profile = {
   Name: '大陆 · فارسی 🛣',

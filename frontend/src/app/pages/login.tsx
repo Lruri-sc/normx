@@ -1,0 +1,231 @@
+import { useEffect, useRef, useState } from 'react';
+import type { CSSProperties, FormEvent, KeyboardEvent } from 'react';
+import { flushSync } from 'react-dom';
+
+import { why } from '../api';
+import { needsCode, signIn, TRIES, WAIT } from '../data/signin';
+import { Caret } from '../ui/caret';
+import { L, NB, useLang } from '../ui/lang';
+import { Btn, Heading, Lede } from '../ui/parts';
+import { Trace } from '../ui/trace';
+
+const DIGITS = 6;
+/** What is written, line by line. The last one is there only once it is asked for. */
+const LINES = [
+  { name: 'username', type: 'text', fill: 'username' },
+  { name: 'password', type: 'password', fill: 'current-password' },
+  { name: 'code', type: 'text', fill: 'one-time-code' },
+] as const;
+const [NAME, PASSWORD, CODE] = [0, 1, 2];
+
+/** The front page before it is connected: once somebody is in, its line goes on as the chart. */
+export function Login({ onIn }: { onIn: () => Promise<void> }) {
+  useLang();
+  /** The line in hand. It stays where it is, and the others move past it like paper. */
+  const [at, setAt] = useState(NAME);
+  const [coded, setCoded] = useState(false);
+  const [bad, setBad] = useState<() => string>();
+  const [busy, setBusy] = useState(false);
+  const tries = useRef(0);
+  const twostep = useRef<Promise<boolean>>(undefined);
+  const form = useRef<HTMLFormElement>(null);
+  // Asked at once, so that the answer is there by the time the password is typed.
+  useEffect(() => {
+    twostep.current = needsCode();
+    twostep.current.catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    document.title = `${L('登录', 'Sign in')} · ${window.location.hostname}`;
+  });
+  // A click beside the text does not take the caret away, and brings it back where it was.
+  useEffect(() => {
+    const hold = (e: MouseEvent) => {
+      if ((e.target as Element).closest('input, button')) return;
+      e.preventDefault();
+      const line = form.current?.querySelector<HTMLInputElement>('[data-at="0"] > input');
+      line?.focus({ preventScroll: true });
+    };
+    document.addEventListener('mousedown', hold);
+    return () => document.removeEventListener('mousedown', hold);
+  }, []);
+
+  const say = (text?: () => string) => setBad(() => text);
+  // Read from the page itself: a browser that fills both in may not say that it did.
+  const field = (line: number) =>
+    form.current?.elements.namedItem(LINES[line].name) as HTMLInputElement | null;
+  const given = (line: number) => field(line)?.value ?? '';
+  const go = (line: number, column = Infinity) => {
+    const next = field(line);
+    if (!next) return;
+    next.focus({ preventScroll: true });
+    const to = Math.min(column, next.value.length);
+    next.setSelectionRange(to, to);
+  };
+  const wipe = (line: number) => {
+    const old = field(line);
+    if (old) old.value = '';
+  };
+
+  const during = async (run: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    say();
+    try {
+      await run();
+    } catch (error) {
+      say(() => why(error));
+    }
+    setBusy(false);
+  };
+  const enter = async (line: number, no: () => string) => {
+    if (await signIn(given(NAME), given(PASSWORD), given(CODE))) {
+      await onIn();
+      // Once the panel is there this page is gone, so a yes is never answered.
+      return new Promise<never>(() => undefined);
+    }
+    tries.current += 1;
+    say(
+      tries.current < TRIES
+        ? no
+        : () =>
+            L(
+              `连续 ${TRIES}${NB}次登录失败，请在 ${WAIT}${NB}分钟后重试`,
+              `${TRIES} failed attempts in a row. Try again in ${WAIT} minutes.`,
+            ),
+    );
+    wipe(line);
+    return go(line);
+  };
+  const last = coded ? CODE : PASSWORD;
+  const send = () =>
+    during(async () => {
+      if (coded) {
+        await enter(CODE, () =>
+          L('验证失败，验证码已过期或密码错误', 'Expired code or incorrect password'),
+        );
+      } else if (await (twostep.current ?? needsCode()).catch(needsCode)) {
+        flushSync(() => setCoded(true));
+        // Seen below first, or it would be there at once instead of moving up.
+        form.current?.getBoundingClientRect();
+        go(CODE);
+      } else {
+        await enter(PASSWORD, () => L('用户名或密码错误', 'Incorrect username or password'));
+      }
+    });
+  /** What is still missing comes first. */
+  const done = () => {
+    const gap = LINES.slice(0, last + 1).findIndex((_, line) => !given(line));
+    if (gap < 0) void send();
+    else go(gap);
+  };
+  /** Return ends the line in hand, and the last one ends the page. */
+  const next = () => {
+    if (!given(at) || (at === CODE && given(CODE).length < DIGITS)) return;
+    if (at < last) go(at + 1);
+    else done();
+  };
+  const keys = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (busy || e.nativeEvent.isComposing) return;
+    const { value, selectionEnd } = e.currentTarget;
+    const { key, repeat } = e;
+    // A key held down stops at the start of the line instead of eating the one above.
+    const back = key === 'ArrowUp' || (key === 'Backspace' && !value && !repeat);
+    const on = key === 'ArrowDown' && value;
+    if (key === 'Enter') next();
+    else if (back && at > NAME)
+      go(at - 1, key === 'Backspace' ? undefined : (selectionEnd ?? undefined));
+    else if (on && at < last) go(at + 1, selectionEnd ?? undefined);
+    else return;
+    e.preventDefault();
+  };
+  const wrote = (e: FormEvent<HTMLInputElement>, line: number) => {
+    const el = e.currentTarget;
+    // A browser fills in the password while somebody is still at the name.
+    if (line === PASSWORD && at === NAME && el.value) go(PASSWORD);
+    if (line !== CODE) return;
+    const code = el.value.replace(/\D/g, '').slice(0, DIGITS);
+    if (code !== el.value) el.value = code;
+    if (code.length === DIGITS) void send();
+  };
+
+  const hints = [
+    L('用户名', 'Username'),
+    L('密码', 'Password'),
+    L(`${DIGITS}${NB}位验证码`, `${DIGITS}-digit code`),
+  ];
+  return (
+    <main className="login">
+      <div className="wrap">
+        <section className="hero">
+          <div>
+            <Heading>{L('登录', 'Sign in')}</Heading>
+            {bad ? (
+              <p className="lede bad" role="alert">
+                {bad()}
+              </p>
+            ) : (
+              <Lede>
+                {at === CODE
+                  ? L('验证码在验证器中查看', 'The code is in your authenticator app')
+                  : window.location.hostname}
+              </Lede>
+            )}
+          </div>
+        </section>
+        <form
+          ref={form}
+          noValidate
+          style={{ '--below': last - at } as CSSProperties}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!busy) done();
+          }}
+        >
+          {LINES.slice(0, last + 1).map(({ name, type, fill }, line) => (
+            <div
+              key={name}
+              className="ln"
+              data-at={line - at}
+              style={{ '--at': line - at } as CSSProperties}
+            >
+              <input
+                name={name}
+                type={type}
+                aria-label={hints[line]}
+                placeholder={hints[line]}
+                autoComplete={fill}
+                inputMode={line === CODE ? 'numeric' : undefined}
+                enterKeyHint={line === NAME ? 'next' : 'go'}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                required
+                readOnly={busy}
+                // eslint-disable-next-line jsx-a11y/no-autofocus
+                autoFocus={line === NAME}
+                onFocus={() => {
+                  // By the time the password is changed, the code is an old one.
+                  if (line !== CODE) wipe(CODE);
+                  setAt(line);
+                }}
+                onKeyDown={keys}
+                onInput={(e) => wrote(e, line)}
+                onAnimationStart={() => {
+                  // Filled in before anybody came. Later on it may be no more than a look at a choice.
+                  if (line === PASSWORD && !navigator.userActivation?.hasBeenActive) go(line);
+                }}
+              />
+              <Caret />
+            </div>
+          ))}
+          <Btn main type="submit" off={busy}>
+            {busy ? L('登录中…', 'Signing in…') : L('登录', 'Sign in')}
+          </Btn>
+        </form>
+      </div>
+      <div className="wave" data-as="line">
+        <Trace of={form} />
+      </div>
+    </main>
+  );
+}

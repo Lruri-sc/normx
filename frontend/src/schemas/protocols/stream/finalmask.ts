@@ -1,14 +1,7 @@
 import { z } from 'zod';
 
-// FinalMask is xray-core's late-layer obfuscation wrapper applied AFTER
-// the network/security layers. It models per-type masks on TCP and UDP
-// plus optional QUIC tuning. The `settings` sub-object is polymorphic on
-// `type`; we model the wire-faithful shape with a permissive
-// record-of-unknown for `settings` and leave per-type tightening to
-// Step 6 — there are 8 UDP mask types plus 4 TCP mask types, each with
-// distinct setting fields, and modeling them all as discriminated unions
-// here would dwarf the rest of the stream module without buying anything
-// the safety net doesn't already cover.
+// xray-core's obfuscation layer, applied after network and security. `settings` depends on
+// `type` and stays loose here; what each type takes is checked in lib/xray/mask-settings.
 
 // The share-link generators drop an inbound's own 'filter' (xray-core 26.10.21) and
 // 'proxy-protocol' (26.12.22, #7281): they face whatever connects to the listener.
@@ -20,8 +13,6 @@ export const TcpMaskTypeSchema = z.enum([
   'filter',
   'proxy-protocol',
 ]);
-export type TcpMaskType = z.infer<typeof TcpMaskTypeSchema>;
-
 export const TcpMaskSchema = z.object({
   type: TcpMaskTypeSchema,
   settings: z.record(z.string(), z.unknown()).optional(),
@@ -43,20 +34,12 @@ export const UdpMaskTypeSchema = z.enum([
   'filter',
   'turn',
 ]);
-export type UdpMaskType = z.infer<typeof UdpMaskTypeSchema>;
-
 export const UdpMaskSchema = z.object({
   type: UdpMaskTypeSchema,
   settings: z.record(z.string(), z.unknown()).optional(),
 });
-export type UdpMask = z.infer<typeof UdpMaskSchema>;
-
 export const QuicCongestionSchema = z.enum(['reno', 'bbr', 'brutal', 'force-brutal']);
-export type QuicCongestion = z.infer<typeof QuicCongestionSchema>;
-
 export const BbrProfileSchema = z.enum(['conservative', 'standard', 'aggressive']);
-export type BbrProfile = z.infer<typeof BbrProfileSchema>;
-
 // udpHop declares the hop range advertised to clients as `mport`. xray-core
 // 26.9.9 moved actual hopping to the 'udphop' UDP mask and ignores this key,
 // which was always inert server-side. preprocess coerces legacy DB rows
@@ -67,8 +50,6 @@ export const QuicUdpHopSchema = z.object({
   ports: StringRangeSchema.default('20000-50000'),
   interval: StringRangeSchema.default('5-10'),
 });
-export type QuicUdpHop = z.infer<typeof QuicUdpHopSchema>;
-
 // The core reads 0 as "use the default" where a value otherwise has a range.
 const zeroOr = (range: z.ZodNumber) => z.union([z.literal(0), range]).optional();
 
@@ -93,8 +74,6 @@ export const QuicParamsSchema = z.object({
   maxIncomingStreams: zeroOr(z.number().int().min(8)),
   disableStatelessReset: z.boolean().optional(),
 });
-export type QuicParams = z.infer<typeof QuicParamsSchema>;
-
 // `tcp` and `udp` are omitted from the wire entirely when their arrays
 // are empty (legacy toJson() drops them). Our default([]) here mirrors
 // the parsed-in shape; the shadow harness already treats empty arrays as

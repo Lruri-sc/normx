@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 
-import type { XraySettingsValue } from '@/hooks/useXraySetting';
-import { propagateOutboundTagRename } from '@/pages/xray/basics/helpers';
+import type { XraySettingsValue } from '@/api/xray-config';
+import { propagateOutboundTagRename } from '@/lib/xray/template-edits';
 
 function baseTemplate(): XraySettingsValue {
   return {

@@ -6,8 +6,6 @@ import {
   canEnableReality,
   canEnableTlsFlow,
   canEnableStream,
-  canEnableVisionSeed,
-  isSS2022,
   supportsTcpTlsCertProbe,
 } from '@/lib/xray/protocol-capabilities';
 
@@ -65,8 +63,6 @@ describe('protocol capability predicates', () => {
           canEnableReality: canEnableReality(values),
           canEnableTlsFlow: canEnableTlsFlow(values),
           canEnableStream: canEnableStream(values),
-          canEnableVisionSeed: canEnableVisionSeed(values),
-          isSS2022: isSS2022(values),
         };
         expect(result).toMatchSnapshot();
       });

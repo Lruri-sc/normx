@@ -14,4 +14,3 @@ export const KcpStreamSettingsSchema = z.object({
   cwndMultiplier: z.number().int().min(1).default(1),
   maxSendingWindow: z.number().int().min(0).default(2097152),
 });
-export type KcpStreamSettings = z.infer<typeof KcpStreamSettingsSchema>;

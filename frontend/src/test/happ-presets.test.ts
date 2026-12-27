@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildHappPresetDeeplink, toBase64Utf8 } from '@/pages/settings/happPresets';
+import { buildHappPresetDeeplink, toBase64Utf8 } from '@/lib/settings/happ-presets';
 
 describe('Happ presets and helpers', () => {
   it('generates valid happ://routing/off for off preset', () => {

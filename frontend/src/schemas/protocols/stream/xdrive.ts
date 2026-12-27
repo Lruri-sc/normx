@@ -3,8 +3,6 @@ import { z } from 'zod';
 // Both XDRIVE ends carry the same service, folder and secrets; an absent tuning knob takes
 // the core's default (segmentBytes and concurrency are capped there at 16 MiB / 256).
 export const XDriveServiceSchema = z.enum(['google-drive', 'local', 'template', 's3']);
-export type XDriveService = z.infer<typeof XDriveServiceSchema>;
-
 // xray-core 26.10.17 (#7182) renamed "Google Drive" and reads the old name only as a deprecated alias.
 const canonicalXDriveService = (value: unknown) =>
   value === 'Google Drive' ? 'google-drive' : value;
@@ -50,4 +48,3 @@ export const XDriveStreamSettingsSchema = z.object({
   // defaults are filled in here. A JSON subscription hands an inbound's value to clients.
   xmux: z.record(z.string(), z.unknown()).optional(),
 });
-export type XDriveStreamSettings = z.infer<typeof XDriveStreamSettingsSchema>;

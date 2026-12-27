@@ -13,8 +13,6 @@ export const DNSRuleSchema = z.object({
   domain: z.array(z.string()).optional(),
   rCode: z.number().int().min(0).max(65535).optional(),
 });
-export type DNSRule = z.infer<typeof DNSRuleSchema>;
-
 // DNS outbound rewrites DNS queries onto a different transport. All five
 // fields are emitted conditionally — empty/zero values are omitted from the
 // wire payload entirely (handled at the caller, not here).

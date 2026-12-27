@@ -21,8 +21,6 @@ export const HysteriaMasqueradeSchema = z.object({
   headers: z.record(z.string(), z.string()).default({}),
   statusCode: z.number().int().min(0).default(0),
 });
-export type HysteriaMasquerade = z.infer<typeof HysteriaMasqueradeSchema>;
-
 export const HysteriaStreamSettingsSchema = z.object({
   version: z.literal(2).default(2),
   auth: z.string().default(''),
@@ -30,4 +28,3 @@ export const HysteriaStreamSettingsSchema = z.object({
   udpIdleTimeout: z.number().int().min(2).max(600).default(60),
   masquerade: HysteriaMasqueradeSchema.optional(),
 });
-export type HysteriaStreamSettings = z.infer<typeof HysteriaStreamSettingsSchema>;

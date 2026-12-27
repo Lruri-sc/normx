@@ -8,7 +8,7 @@
   "ignorePatterns": [
     "node_modules",
     "src/generated",
-    "public",
-    "tools/oxlint/__fixtures__"
+    "src/app/ui/fonts",
+    "public"
   ]
 }

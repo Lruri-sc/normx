@@ -1,15 +1,9 @@
 import { describe, it, expect } from 'vitest';
 
-import {
-  REMARK_VARIABLES,
-  hasRemarkTokens,
-  previewRemark,
-  wrapToken,
-} from '@/lib/remark/remarkVariables';
+import { REMARK_VARIABLES, hasRemarkTokens, previewRemark } from '@/lib/remark/remarkVariables';
 
 describe('remark variables', () => {
-  it('wrapToken / hasRemarkTokens', () => {
-    expect(wrapToken('EMAIL')).toBe('{{EMAIL}}');
+  it('tells a template from plain text', () => {
     expect(hasRemarkTokens('hi {{EMAIL}}')).toBe(true);
     expect(hasRemarkTokens('plain')).toBe(false);
   });
@@ -26,7 +20,7 @@ describe('remark variables', () => {
   it('every catalog token previews to its own sample', () => {
     for (const v of REMARK_VARIABLES) {
       expect(v.sample.length).toBeGreaterThan(0);
-      expect(previewRemark(wrapToken(v.token))).toBe(v.sample);
+      expect(previewRemark(`{{${v.token}}}`)).toBe(v.sample);
     }
   });
 });

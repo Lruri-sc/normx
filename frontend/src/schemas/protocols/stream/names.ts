@@ -21,3 +21,24 @@ export function canonicalizeStreamNames(stream: Record<string, unknown>): void {
   }
   delete stream.splithttpSettings;
 }
+
+const BLOCKS: Record<string, string> = {
+  tcp: 'tcpSettings',
+  kcp: 'kcpSettings',
+  ws: 'wsSettings',
+  grpc: 'grpcSettings',
+  httpupgrade: 'httpupgradeSettings',
+  xhttp: 'xhttpSettings',
+  hysteria: 'hysteriaSettings',
+  xdrive: 'xdriveSettings',
+  masque: 'masqueSettings',
+  tls: 'tlsSettings',
+  reality: 'realitySettings',
+};
+/** Puts in, empty, whichever block of settings was left out: the core needs none, a form does. */
+export function seatStreamBlocks(stream: Record<string, unknown>): void {
+  for (const name of [stream.network, stream.security]) {
+    const key = BLOCKS[String(name)];
+    if (key && (stream[key] == null || typeof stream[key] !== 'object')) stream[key] = {};
+  }
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { addSpare } from '@/pages/inbounds/form/security/realityWatch';
+import { addSpare } from '@/app/data/entry/keys';
 
 // The server keys spares as lower-case host:port and drops the current target; adding the
 // same site twice from the scanner must not create a second entry that the server collapses.

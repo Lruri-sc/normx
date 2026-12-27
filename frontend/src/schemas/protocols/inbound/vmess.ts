@@ -21,8 +21,6 @@ export const VmessClientSchema = z.object({
   created_at: z.number().int().optional(),
   updated_at: z.number().int().optional(),
 });
-export type VmessClient = z.infer<typeof VmessClientSchema>;
-
 export const VmessInboundSettingsSchema = z.object({
   clients: z.array(VmessClientSchema).default([]),
 });

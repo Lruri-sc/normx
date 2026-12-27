@@ -11,7 +11,6 @@ import type {
 import type { FinalMaskStreamSettings } from '@/schemas/protocols/stream/finalmask';
 
 import { hasWgQuickHook, joinConfLines, peerAllowedIPsLine } from './conf-lines';
-import { vlessEncryptionAuthKind } from './vless-encryption';
 
 // WireGuard and AmneziaWG peer links and configs, built per page of peers; every
 // other share link comes from the subscription generator (/panel/api/.../links).
@@ -330,10 +329,6 @@ export function genAmneziaWGLinks(input: GenAmneziaWGFanoutInput): string {
   return genAmneziaWGPeerLinks(input).flat().join('\r\n');
 }
 
-export function genAmneziaWGConfigs(input: GenAmneziaWGFanoutInput): string {
-  return genAmneziaWGPeerConfigs(input).flat().join('\r\n');
-}
-
 export function wireguardConfigFromLink(link: string, fallbackRemark = ''): string {
   let url: URL;
   try {
@@ -399,7 +394,7 @@ export function wireguardConfigFromLink(link: string, fallbackRemark = ''): stri
 // wireguardConfigFromLink. Simpler than that function: a vpn:// link's
 // payload already *is* the .conf text (see genAmneziaWGLink's own doc
 // comment), so there's nothing to reconstruct from query params -- just
-// decode. Mirrors link-label.tsx's own private fromBase64Url (used there
+// decode. Mirrors link-parts.tsx's own private fromBase64Url (used there
 // only to pull the remark/port back out for the tag label); duplicated
 // rather than imported since both are tiny, self-contained, and each
 // file already owns the matching encode or decode half of this pair.
@@ -627,24 +622,9 @@ export function genWireguardLinks(input: GenWireguardFanoutInput): string {
   return genWireguardPeerLinks(input).flat().join('\r\n');
 }
 
-export function genWireguardConfigs(input: GenWireguardFanoutInput): string {
-  return genWireguardPeerConfigs(input).flat().join('\r\n');
-}
-
 // Peer comments (#5168) are panel-side annotations; when present they ride
 // along in the share remark so the device is identifiable in client apps.
 function wgPeerCommentSuffix(peer: unknown): string {
   const comment = (peer as { comment?: unknown })?.comment;
   return typeof comment === 'string' && comment.trim() !== '' ? ` (${comment.trim()})` : '';
-}
-
-// Only the post-quantum key payloads outgrow a QR; the REALITY ML-KEM hint and the
-// mlkem768x25519plus prefix of an X25519-authenticated encryption do not (#6730).
-export function isPostQuantumLink(link: string): boolean {
-  const withoutRemark = link.split('#', 1)[0];
-  const queryStart = withoutRemark.indexOf('?');
-  if (queryStart < 0) return false;
-  const params = new URLSearchParams(withoutRemark.slice(queryStart + 1));
-  if (params.get('pqv')) return true;
-  return vlessEncryptionAuthKind(params.get('encryption') ?? '')?.startsWith('mlkem768') ?? false;
 }

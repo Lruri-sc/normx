@@ -6,15 +6,6 @@ export type VlessAuthKind =
   | 'mlkem768_xorpub'
   | 'mlkem768_random';
 
-export const VLESS_AUTH_LABEL_KEYS: Record<VlessAuthKind, string> = {
-  x25519: 'pages.inbounds.vlessAuthX25519',
-  x25519_xorpub: 'pages.inbounds.vlessAuthX25519Xorpub',
-  x25519_random: 'pages.inbounds.vlessAuthX25519Random',
-  mlkem768: 'pages.inbounds.vlessAuthMlkem768',
-  mlkem768_xorpub: 'pages.inbounds.vlessAuthMlkem768Xorpub',
-  mlkem768_random: 'pages.inbounds.vlessAuthMlkem768Random',
-};
-
 const MLKEM768_MIN_KEY_LENGTH = 300;
 
 export function vlessEncryptionAuthKind(encryption: string): VlessAuthKind | null {

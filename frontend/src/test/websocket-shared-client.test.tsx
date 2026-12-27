@@ -3,8 +3,8 @@ import { renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-import { useWebSocket } from '@/hooks/useWebSocket';
 import { useWebSocketBridge } from '@/api/websocketBridge';
+import { useRates } from '@/app/data/live';
 
 describe('shared WebSocket connection', () => {
   let socketCount = 0;
@@ -35,14 +35,14 @@ describe('shared WebSocket connection', () => {
     vi.restoreAllMocks();
   });
 
-  it('opens a single socket when the bridge and a page hook are both mounted', () => {
+  it('opens a single socket for the bridge and a page that shows live figures', () => {
     const queryClient = new QueryClient();
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     );
 
     renderHook(() => useWebSocketBridge(), { wrapper });
-    renderHook(() => useWebSocket({ traffic: () => {} }));
+    renderHook(() => useRates('people'));
 
     expect(socketCount).toBe(1);
   });

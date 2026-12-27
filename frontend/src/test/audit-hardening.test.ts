@@ -5,20 +5,15 @@ import { httpRequest, setupHttp } from '@/api/http-init';
 import { hostEndpointsFor, withHostEndpoints } from '@/lib/hosts/host-link';
 import { inboundFromDb } from '@/lib/xray/inbound-from-db';
 import { genAmneziaWGConfig, genWireguardConfig } from '@/lib/xray/inbound-link';
-import {
-  isSupportedOutboundProtocol,
-  rawOutboundToFormValues,
-} from '@/lib/xray/outbound-form-adapter';
-import { buildAmneziaWGClientConfig } from '@/pages/clients/amneziawgConfig';
-import { buildWireguardClientConfig } from '@/pages/clients/wireguardConfig';
-import { buildSubApps } from '@/pages/sub/subPageModel';
-import { sanitizeSupportUrl } from '@/pages/sub/supportUrl';
-import { toRuleRow } from '@/pages/xray/routing/helpers';
+import { rawOutboundToFormValues } from '@/lib/xray/outbound-form-adapter';
+import { buildAmneziaWGClientConfig } from '@/lib/clients/amneziawg-config';
+import { buildWireguardClientConfig } from '@/lib/clients/wireguard-config';
+import { buildSubApps } from '@/lib/sub/sub-page-model';
+import { sanitizeSupportUrl } from '@/lib/sub/support-url';
 import { defaultDnsPortForAddress, DnsServerObjectSchema } from '@/schemas/dns';
-import type { ClientRecord, InboundOption } from '@/hooks/useClients';
+import type { ClientRecord, InboundOption } from '@/schemas/client';
 import type { AmneziawgInboundSettings } from '@/schemas/protocols/inbound/amneziawg';
 import type { WireguardInboundSettings } from '@/schemas/protocols/inbound/wireguard';
-import { CookieManager, LanguageManager } from '@/utils';
 
 import { server } from './msw/server';
 
@@ -78,16 +73,6 @@ describe('audit hardening — #22 DNS server default port preservation', () => {
     const parsed = DnsServerObjectSchema.parse({ address });
     expect(parsed.port).toBeUndefined();
     expect(defaultDnsPortForAddress(address)).toBeUndefined();
-  });
-});
-
-describe('audit hardening — #35.1 supported outbound protocol validation', () => {
-  it('rejects unknown, empty, or non-string outbound protocols and matches case-insensitively', () => {
-    for (const bad of ['naive', 'mieru', 'shadowtls', 'tuic', '', null, undefined, 42, {}]) {
-      expect(isSupportedOutboundProtocol(bad)).toBe(false);
-    }
-    expect(isSupportedOutboundProtocol('VLESS')).toBe(true);
-    expect(isSupportedOutboundProtocol('WireGuard')).toBe(true);
   });
 });
 
@@ -196,30 +181,6 @@ describe('audit hardening — #36.4 & #36.5 sub UTF-8 base64 and IPv6 WG/AWG end
     expect(buildAmneziaWGClientConfig(client, awgInbound, '2001:db8::20', '')).toContain(
       'Endpoint = [2001:db8::20]:51821',
     );
-  });
-});
-
-describe('audit hardening — #37.1 numeric routing rule port coercion', () => {
-  it('coerces numeric port, sourcePort, and vlessRoute (including 0) to strings in toRuleRow', () => {
-    const row = toRuleRow(
-      {
-        port: 443,
-        sourcePort: 1080,
-        vlessRoute: 0,
-        outboundTag: 'direct',
-      },
-      0,
-    );
-    expect(row.port).toBe('443');
-    expect(row.sourcePort).toBe('1080');
-    expect(row.vlessRoute).toBe('0');
-  });
-
-  it('leaves absent port fields undefined in toRuleRow', () => {
-    const row = toRuleRow({ outboundTag: 'direct' }, 1);
-    expect(row.port).toBeUndefined();
-    expect(row.sourcePort).toBeUndefined();
-    expect(row.vlessRoute).toBeUndefined();
   });
 });
 
@@ -336,51 +297,6 @@ describe('audit hardening — #42.1 host-link :0 port rejection', () => {
       { forceTls: 'same', dest: 'a.example.com', port: 4060, remark: '' },
       { forceTls: 'same', dest: 'b.example.com', port: 443, remark: '' },
     ]);
-  });
-});
-
-describe('audit hardening — #42.3 LanguageManager prefix match & no reload loop', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-  });
-
-  it.each([
-    ['en', 'en-US'],
-    ['en-GB', 'en-US'],
-    ['ru-BY', 'ru-RU'],
-    ['ar-SA', 'ar-EG'],
-    ['es-MX', 'es-ES'],
-    ['fr-FR', 'en-US'],
-  ])(
-    'resolves navigator.language=%s to %s without calling window.location.reload',
-    (navLang, want) => {
-      const cookies = new Map<string, string>();
-      vi.spyOn(CookieManager, 'getCookie').mockImplementation((name) => cookies.get(name) ?? '');
-      vi.spyOn(CookieManager, 'setCookie').mockImplementation((name, value) => {
-        cookies.set(name, value);
-      });
-      const reload = vi.fn();
-      vi.stubGlobal('window', { navigator: { language: navLang }, location: { reload } });
-
-      expect(LanguageManager.getLanguage()).toBe(want);
-      expect(cookies.get('lang')).toBe(want);
-      expect(reload).not.toHaveBeenCalled();
-    },
-  );
-
-  it('falls back to en-US without reloading when window.navigator is absent', () => {
-    const cookies = new Map<string, string>();
-    vi.spyOn(CookieManager, 'getCookie').mockImplementation((name) => cookies.get(name) ?? '');
-    vi.spyOn(CookieManager, 'setCookie').mockImplementation((name, value) => {
-      cookies.set(name, value);
-    });
-    const reload = vi.fn();
-    vi.stubGlobal('window', { location: { reload } });
-
-    expect(LanguageManager.getLanguage()).toBe('en-US');
-    expect(cookies.get('lang')).toBe('en-US');
-    expect(reload).not.toHaveBeenCalled();
   });
 });
 

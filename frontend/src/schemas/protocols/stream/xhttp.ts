@@ -4,35 +4,9 @@ import { canonicalizeStreamNames } from '@/schemas/protocols/stream/names';
 import { WsHeaderMapSchema } from '@/schemas/protocols/stream/ws';
 
 export const XHttpModeSchema = z.enum(['auto', 'packet-up', 'stream-up', 'stream-one']);
-export type XHttpMode = z.infer<typeof XHttpModeSchema>;
-
 /** xray-core carries uplink data in headers or cookies only as packet-up requests. */
 export function isPacketUpOnlyPlacement(placement: unknown): boolean {
   return placement === 'header' || placement === 'cookie';
-}
-
-export function xhttpUplinkDataPlacements(mode?: string) {
-  return [
-    { value: '', label: 'Default (auto)' },
-    { value: 'auto', label: 'auto' },
-    { value: 'body', label: 'body' },
-    ...['header', 'cookie'].map((value) => ({
-      value,
-      label: mode === 'packet-up' ? value : `${value} (packet-up only)`,
-      disabled: mode !== 'packet-up',
-    })),
-  ];
-}
-
-export function xhttpUplinkMethods(mode?: string) {
-  return [
-    { value: '', label: 'Default (POST)' },
-    ...['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'].map((value) => ({ value, label: value })),
-    { value: 'GET', label: 'GET (packet-up only)', disabled: mode !== 'packet-up' },
-    // OpenStream drains the upload response before closing its request body.
-    // HEAD has no response body to keep a streaming upload open.
-    { value: 'HEAD', label: 'HEAD (packet-up only)', disabled: mode !== 'packet-up' },
-  ];
 }
 
 // Xray accepts an int32 or a range string. Text controls use the string form.
@@ -109,16 +83,6 @@ export function flattenXhttpExtra(raw: Record<string, unknown>): Record<string, 
   canonicalizeMaxReadFrameSize(flat);
   return flat;
 }
-
-export const H2_FRAME_SIZE_MIN = 16384;
-export const H2_FRAME_SIZE_MAX = 16777215;
-const h2FrameSizeMessage = 'pages.inbounds.form.h2MaxFrameSizeInvalid';
-export const H2MaxFrameSizeSchema = z
-  .number(h2FrameSizeMessage)
-  .int(h2FrameSizeMessage)
-  .min(H2_FRAME_SIZE_MIN, h2FrameSizeMessage)
-  .max(H2_FRAME_SIZE_MAX, h2FrameSizeMessage)
-  .nullish();
 
 // Go matches keys case-insensitively, the last non-null one wins, and the panel sorts
 // keys before core reads them. Mirror that, keeping the form field's spelling (#7739).
@@ -217,10 +181,7 @@ export const XHttpStreamSettingsSchema = z.preprocess(
     uplinkChunkSize: XHttpChunkSizeSchema,
     noGRPCHeader: z.boolean().default(false),
     xmux: XHttpXmuxSchema.optional(),
-    // UI-only toggle controlling whether the XMUX sub-form is expanded.
-    // Never present on the wire — outbound modal strips it via the
-    // form-to-wire adapter.
+    // Whether the XMUX part is in use. Never on the wire: the form-to-wire adapter strips it.
     enableXmux: z.boolean().default(false),
   }),
 );
-export type XHttpStreamSettings = z.infer<typeof XHttpStreamSettingsSchema>;

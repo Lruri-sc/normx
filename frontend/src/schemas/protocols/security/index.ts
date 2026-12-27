@@ -3,12 +3,8 @@ import { z } from 'zod';
 import { RealityStreamSettingsSchema } from './reality';
 import { TlsStreamSettingsSchema } from './tls';
 
-export * from './none';
 export * from './reality';
 export * from './tls';
-
-export const SecuritySchema = z.enum(['none', 'tls', 'reality']);
-export type Security = z.infer<typeof SecuritySchema>;
 
 // Tagged-wrapper DU on `security`. Wire shape: when security==='tls' only
 // `tlsSettings` is present, when 'reality' only `realitySettings`, when
@@ -34,4 +30,3 @@ export function securitySettingsSchemaFor<T extends z.ZodType>(tlsSettings: T) {
   ]);
 }
 export const SecuritySettingsSchema = securitySettingsSchemaFor(TlsStreamSettingsSchema);
-export type SecuritySettings = z.infer<typeof SecuritySettingsSchema>;

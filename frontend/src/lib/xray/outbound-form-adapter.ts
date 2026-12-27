@@ -14,10 +14,7 @@ import {
   dropEmptyFinalMask,
   normalizeStreamSettingsForWire,
 } from '@/lib/xray/stream-wire-normalize';
-import {
-  canonicalOutboundProtocol,
-  OutboundProtocols,
-} from '@/schemas/primitives/outbound-protocol';
+import { canonicalOutboundProtocol } from '@/schemas/primitives/outbound-protocol';
 import { deriveWireguardPublicKey } from '@/utils';
 import type { Sniffing, SniffingDest } from '@/schemas/primitives';
 import type { OutboundDomainStrategy } from '@/schemas/protocols/outbound';
@@ -401,10 +398,7 @@ function freedomFromWire(
       });
     }
   }
-  // Wire fragment is either missing or a populated object. Mirror the
-  // legacy behavior: when the wire omits fragment, leave all four fields
-  // empty so the modal's "Fragment" Switch starts off. When present,
-  // surface whatever the wire holds verbatim.
+  // No fragment on the wire leaves all four fields empty, which reads as switched off.
   const wireHasFragment =
     raw.fragment != null && typeof raw.fragment === 'object' && Object.keys(fragment).length > 0;
   return {
@@ -552,7 +546,8 @@ function amneziawgToWire(s: AmneziaWGOutboundFormSettings): Raw {
     peers: s.peers.map((p) => ({
       publicKey: p.publicKey,
       presharedKey: p.presharedKey.length > 0 ? p.presharedKey : undefined,
-      allowedIPs: p.allowedIPs.length > 0 ? p.allowedIPs : undefined,
+      // The panel refuses a peer without any, where the core would fill in the same two.
+      allowedIPs: p.allowedIPs.length > 0 ? p.allowedIPs : ['0.0.0.0/0', '::/0'],
       endpoint: p.endpoint,
       keepAlive: p.keepAlive || undefined,
     })),
@@ -821,11 +816,8 @@ function masqueToWire(s: MasqueOutboundFormSettings) {
 }
 
 function freedomToWire(s: FreedomOutboundFormSettings) {
-  // Legacy semantics: emit fragment only when the user actually populated
-  // at least one of the four sub-fields. Defaults like packets='1-3' alone
-  // are not enough — the modal's Fragment Switch sets all four together.
-  // getFieldsValue(true) may omit `fragment` when the switch is off, so the
-  // fallback keeps Object.entries from throwing on undefined (issue #4686).
+  // Sent only when length, interval or maxSplit is filled in: `packets` alone is just its
+  // default. `fragment` itself may be missing altogether (#4686).
   const fragment: Partial<FreedomOutboundFormSettings['fragment']> = s.fragment ?? {};
   const fragmentEntries = Object.entries(fragment).filter(([, v]) => v !== '' && v != null);
   const fragmentEnabled = !!fragment.length || !!fragment.interval || !!fragment.maxSplit;
@@ -1076,14 +1068,4 @@ export function formValuesToWirePayload(values: OutboundFormValues): WireOutboun
   const multiplex = scope && values.multiplex && multiplexToWire(values.multiplex, scope);
   if (multiplex) (result.settings as Raw).multiplex = multiplex;
   return result;
-}
-
-const SUPPORTED_OUTBOUND_PROTOCOLS = new Set<string>(Object.values(OutboundProtocols));
-
-// Guards imports against unknown protocols that rawOutboundToFormValues would coerce to vless.
-export function isSupportedOutboundProtocol(protocol: unknown): boolean {
-  return (
-    typeof protocol === 'string' &&
-    SUPPORTED_OUTBOUND_PROTOCOLS.has(canonicalOutboundProtocol(protocol))
-  );
 }

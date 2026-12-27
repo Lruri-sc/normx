@@ -32,18 +32,6 @@ export function externalOutboundsOf(
   };
 }
 
-export interface OutboundDisableImpact {
-  rules: string[];
-  /** How many rules pushed by a master panel stop with it. */
-  masterRules: number;
-  balancers: string[];
-  outbounds: string[];
-  /** The outbound that becomes the default, when this changes which one it is. */
-  nextDefault: { tag: string; protocol: string } | null;
-  /** No outbound would stay enabled. */
-  last: boolean;
-}
-
 type Raw = Record<string, unknown>;
 type RuleTarget = { outboundTag?: unknown; balancerTag?: unknown };
 
@@ -68,11 +56,6 @@ export function isOutboundDisabled(outbound: unknown): boolean {
 
 export function switchOutboundOn(outbound: object): void {
   for (const key of switchKeys(outbound as Raw)) delete (outbound as Raw)[key];
-}
-
-/** An outbound that replaces another keeps its switch: only the switch itself turns it back on. */
-export function keepOutboundSwitch<T extends object>(previous: unknown, next: T): T {
-  return isOutboundDisabled(previous) ? { ...next, enabled: false } : next;
 }
 
 // xhttp downloadSettings and ECH carry their own sockopt, so the key is looked up at any depth.
@@ -218,64 +201,5 @@ export function effectiveDefaultOutbound(
     tag: text(ordered[index]?.tag),
     protocol: text(ordered[index]?.protocol),
     subscribed: ownIndex < 0 || ownIndex >= own.length,
-  };
-}
-
-/** Whether the template outbound at this index is the one unmatched traffic leaves through. */
-export function isDefaultOutbound(
-  settings: XraySettingsValue,
-  index: number,
-  external: ExternalOutbounds = {},
-): boolean {
-  const ordered = inCoreOrder(settings.outbounds ?? [], external);
-  const running = defaultIndex(ordered, resolveOutboundAvailability(settings, external));
-  return running >= 0 && running === index + (external.before?.length ?? 0);
-}
-
-export function planOutboundDisable(
-  settings: XraySettingsValue,
-  index: number,
-  external: ExternalOutbounds = {},
-  masterRules: readonly RuleTarget[] = [],
-): OutboundDisableImpact {
-  const outbounds = settings.outbounds ?? [];
-  const next: XraySettingsValue = {
-    ...settings,
-    outbounds: outbounds.map((o, i) => (i === index ? { ...o, enabled: false } : o)),
-  };
-  const before = resolveOutboundAvailability(settings, external);
-  const after = resolveOutboundAvailability(next, external);
-
-  // Rules are numbered the way the routing table shows them, without the generated ones.
-  const shown = list(settings.routing?.rules).filter(
-    (rule) => !(Array.isArray(rule.inboundTag) && rule.inboundTag.map(text).some(isLoopback)),
-  );
-  const stops = (rule: RuleTarget) =>
-    !lostRuleTarget(rule, before) && !!lostRuleTarget(rule, after);
-  const rules = shown.flatMap((rule, i) =>
-    rule.enabled !== false && stops(rule) ? [text(rule.ruleTag).trim() || `#${i + 1}`] : [],
-  );
-
-  // Compared by position in the core's order, since tags can be missing or repeated.
-  const listAfter = inCoreOrder(next.outbounds ?? [], external);
-  const target = (external.before?.length ?? 0) + index;
-  const runs = (outbound: unknown, availability: OutboundAvailability) =>
-    outboundLostVia(outbound, availability) === undefined;
-  const defaultBefore = defaultIndex(inCoreOrder(outbounds, external), before);
-  const defaultAfter = defaultIndex(listAfter, after);
-  const nextDefault = defaultAfter === defaultBefore ? undefined : listAfter[defaultAfter];
-
-  return {
-    rules,
-    masterRules: masterRules.filter(stops).length,
-    balancers: [...after.balancers].filter((tag) => !before.balancers.has(tag)),
-    outbounds: listAfter
-      .filter((o, i) => i !== target && runs(o, before) && !runs(o, after))
-      .filter((o) => !isLoopback(text(o?.tag)))
-      .map((o) => text(o?.tag) || text(o?.protocol)),
-    nextDefault: nextDefault
-      ? { tag: text(nextDefault.tag), protocol: text(nextDefault.protocol) }
-      : null,
-    last: defaultAfter === -1,
   };
 }

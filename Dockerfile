@@ -6,7 +6,6 @@ WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
-COPY internal/web/translation /src/internal/web/translation
 RUN npm run build
 
 # ========================================================

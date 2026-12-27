@@ -72,8 +72,6 @@ export const SocksOutboundFormSettingsSchema = z.object({
   user: z.string().default(''),
   pass: z.string().default(''),
 });
-export type SocksOutboundFormSettings = z.infer<typeof SocksOutboundFormSettingsSchema>;
-
 export const HttpOutboundFormSettingsSchema = z.object({
   address: z.string().default(''),
   port: PortSchema.default(8080),
@@ -94,10 +92,8 @@ export const WireguardOutboundFormPeerSchema = z.object({
 });
 export type WireguardOutboundFormPeer = z.infer<typeof WireguardOutboundFormPeerSchema>;
 
-// Wireguard: `address` and `reserved` are comma-joined strings in the form
-// (the legacy UI binds them to a single Input). pubKey is UI-only — the
-// modal derives it from secretKey via Wireguard.generateKeypair() and
-// displays it disabled; the adapter strips it.
+// `address` and `reserved` are comma-joined text here. pubKey is only shown: it follows
+// from secretKey, and the adapter strips it.
 export const WireguardOutboundFormSettingsSchema = z.object({
   mtu: z.number().int().min(0).default(1420),
   secretKey: z.string().default(''),
@@ -229,10 +225,7 @@ export const MultiplexFormSchema = z.object({
 });
 export type MultiplexForm = z.infer<typeof MultiplexFormSchema>;
 
-// Stream form mirrors the inbound side: NetworkSettings DU + SecuritySettings
-// DU + extras (sockopt). Hysteria gets a side-channel branch in the modal
-// (legacy ob.stream.hysteria) — keeping the DU strict for now and routing
-// hysteria transport knobs through the Advanced JSON tab if needed.
+// The same three parts as the inbound side: network, security and the extras.
 export const OutboundStreamFormSchema =
   NetworkSettingsSchema.and(SecuritySettingsSchema).and(StreamExtrasSchema);
 export type OutboundStreamFormValues = z.infer<typeof OutboundStreamFormSchema>;
@@ -254,8 +247,6 @@ export const OutboundFormBaseSchema = z.object({
     xudpProxyUDP443: 'reject',
   }),
 });
-export type OutboundFormBase = z.infer<typeof OutboundFormBaseSchema>;
-
 // Full form values = base + protocol-discriminated settings. Consumers
 // narrow on `.protocol` to access the matching settings branch.
 export const OutboundFormSchema = OutboundFormBaseSchema.and(OutboundFormSettingsSchema);

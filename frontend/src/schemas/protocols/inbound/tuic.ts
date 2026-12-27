@@ -37,8 +37,6 @@ export const TuicClientSchema = z.object({
   created_at: z.number().int().optional(),
   updated_at: z.number().int().optional(),
 });
-export type TuicClient = z.infer<typeof TuicClientSchema>;
-
 export const TuicServerSchema = z.object({
   certificate: z.string().default(''),
   private_key: z.string().default(''),
@@ -52,8 +50,6 @@ export const TuicServerSchema = z.object({
   max_udp_relay_packet_size: clearedToDefault(maxUdpRelayPacketSize.default(1500)),
   sni: z.string().default(''),
 });
-export type TuicServer = z.infer<typeof TuicServerSchema>;
-
 const TuicSettingsObject = z.object({
   server: TuicServerSchema.optional(),
   certificate: z.string().optional(),

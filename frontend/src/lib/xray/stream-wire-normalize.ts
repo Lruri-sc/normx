@@ -75,7 +75,7 @@ export function resolveXmuxExclusivity(xmux: Record<string, unknown>): Record<st
 export function validateRealityTarget(target: string): string | undefined {
   const trimmed = target.trim();
   if (!trimmed) {
-    return 'pages.inbounds.form.realityTargetRequired';
+    return 'realityTargetRequired';
   }
 
   // Unix socket destinations (rare, but valid in xray-core).
@@ -87,21 +87,21 @@ export function validateRealityTarget(target: string): string | undefined {
   if (/^\d+$/.test(trimmed)) {
     const port = Number(trimmed);
     if (port >= 1 && port <= 65535) return undefined;
-    return 'pages.inbounds.form.realityTargetInvalidPort';
+    return 'realityTargetInvalidPort';
   }
 
   const lastColon = trimmed.lastIndexOf(':');
   if (lastColon <= 0 || lastColon === trimmed.length - 1) {
-    return 'pages.inbounds.form.realityTargetNeedsPort';
+    return 'realityTargetNeedsPort';
   }
 
   const portPart = trimmed.slice(lastColon + 1);
   if (!/^\d+$/.test(portPart)) {
-    return 'pages.inbounds.form.realityTargetInvalidPort';
+    return 'realityTargetInvalidPort';
   }
   const port = Number(portPart);
   if (port < 1 || port > 65535) {
-    return 'pages.inbounds.form.realityTargetInvalidPort';
+    return 'realityTargetInvalidPort';
   }
   return undefined;
 }
@@ -137,7 +137,7 @@ export function parseRealityClientVer(value: string): [number, number, number] |
 export function validateRealityClientVer(value: string): string | undefined {
   if (!value) return undefined;
   if (value !== value.trim() || !parseRealityClientVer(value)) {
-    return 'pages.inbounds.form.clientVerInvalid';
+    return 'clientVerInvalid';
   }
   return undefined;
 }
@@ -155,7 +155,7 @@ export function validateRealityMaxClientVer(max: string, min: string): string | 
   if (!maxParts || !minParts) return undefined;
   for (let i = 0; i < 3; i++) {
     if (maxParts[i] !== minParts[i]) {
-      return maxParts[i] < minParts[i] ? 'pages.inbounds.form.maxClientVerBelowMin' : undefined;
+      return maxParts[i] < minParts[i] ? 'maxClientVerBelowMin' : undefined;
     }
   }
   return undefined;

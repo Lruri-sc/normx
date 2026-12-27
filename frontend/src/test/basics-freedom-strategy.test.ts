@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 
-import { directFreedomStrategy, setDirectFreedomStrategy } from '@/pages/xray/basics/helpers';
-import type { XraySettingsValue } from '@/hooks/useXraySetting';
+import { directFreedomStrategy, setDirectFreedomStrategy } from '@/lib/xray/template-edits';
+import type { XraySettingsValue } from '@/api/xray-config';
 
 type Outbound = Record<string, unknown>;
 

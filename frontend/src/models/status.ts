@@ -1,10 +1,6 @@
-import { NumberFormatter } from '@/utils';
 import type { StatusInput as ParsedStatusInput } from '@/schemas/status';
 
-export const USAGE_WARN_PERCENT = 80;
-export const USAGE_CRIT_PERCENT = 90;
-export const USAGE_WARN_COLOR = '#faad14';
-export const USAGE_CRIT_COLOR = '#ff4d4f';
+const twoDecimals = (n: number) => Math.round(n * 100) / 100;
 
 export class CurTotal {
   current: number;
@@ -17,26 +13,15 @@ export class CurTotal {
 
   get percent(): number {
     if (this.total === 0) return 0;
-    return NumberFormatter.toFixed((this.current / this.total) * 100, 2);
-  }
-
-  get color(): string {
-    const p = this.percent;
-    if (p < USAGE_WARN_PERCENT) return '#1677ff';
-    if (p < USAGE_CRIT_PERCENT) return USAGE_WARN_COLOR;
-    return USAGE_CRIT_COLOR;
+    return twoDecimals((this.current / this.total) * 100);
   }
 }
-
-const XRAY_STATE_COLORS: Record<string, string> = {
-  running: 'green',
-  stop: 'orange',
-  error: 'red',
-};
 
 export interface NetIO {
   up: number;
   down: number;
+  pktUp?: number;
+  pktDown?: number;
 }
 
 export interface NetTraffic {
@@ -59,7 +44,6 @@ export interface XrayInfo {
   state: 'running' | 'stop' | 'error' | string;
   errorMsg: string;
   version: string;
-  color: string;
 }
 
 export interface AmneziaWGInfo {
@@ -69,6 +53,7 @@ export interface AmneziaWGInfo {
 
 interface StatusInput extends Pick<ParsedStatusInput, 'resourceScope' | 'unavailableMetrics'> {
   networkInterface?: ParsedStatusInput['networkInterface'];
+  diskIO?: ParsedStatusInput['diskIO'];
   cpu?: number;
   cpuCores?: number;
   logicalPro?: number;
@@ -107,6 +92,7 @@ export class Status {
   mem: CurTotal = new CurTotal(0, 0);
   netIO: NetIO = { up: 0, down: 0 };
   netTraffic: NetTraffic = { sent: 0, recv: 0 };
+  diskIO = { read: 0, write: 0 };
   publicIP: PublicIP = { ipv4: 0, ipv6: 0 };
   swap: CurTotal = new CurTotal(0, 0);
   tcpCount = 0;
@@ -114,7 +100,7 @@ export class Status {
   uptime = 0;
   appUptime = 0;
   appStats: AppStats = { threads: 0, mem: 0, uptime: 0 };
-  xray: XrayInfo = { state: 'stop', errorMsg: '', version: '', color: '' };
+  xray: XrayInfo = { state: 'stop', errorMsg: '', version: '' };
   amneziawg: AmneziaWGInfo = { configured: false, running: false };
 
   constructor(data?: StatusInput | null) {
@@ -128,10 +114,11 @@ export class Status {
     this.logicalPro = data.logicalPro ?? 0;
     this.cpuSpeedMhz = data.cpuSpeedMhz ?? 0;
     this.disk = new CurTotal(data.disk?.current ?? 0, data.disk?.total ?? 0);
-    this.loads = (data.loads || [0, 0, 0]).map((v) => NumberFormatter.toFixed(v, 2));
+    this.loads = (data.loads || [0, 0, 0]).map((v) => twoDecimals(v));
     this.mem = new CurTotal(data.mem?.current ?? 0, data.mem?.total ?? 0);
     this.netIO = data.netIO ?? this.netIO;
     this.netTraffic = data.netTraffic ?? this.netTraffic;
+    this.diskIO = data.diskIO ?? this.diskIO;
     this.publicIP = data.publicIP ?? this.publicIP;
     this.swap = new CurTotal(data.swap?.current ?? 0, data.swap?.total ?? 0);
     this.tcpCount = data.tcpCount ?? 0;
@@ -140,7 +127,6 @@ export class Status {
     this.appUptime = data.appUptime ?? 0;
     this.appStats = data.appStats ?? this.appStats;
     this.xray = { ...this.xray, ...(data.xray || {}) };
-    this.xray.color = XRAY_STATE_COLORS[this.xray.state] ?? 'gray';
     this.amneziawg = { ...this.amneziawg, ...(data.amneziawg || {}) };
   }
 }

@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  validateSessionIDLength,
-  validateSessionIDRoom,
-  validateSessionIDTable,
-} from '@/lib/xray/xhttp-session-id';
+import { validateSessionIDRoom } from '@/lib/xray/xhttp-session-id';
 import { XHttpStreamSettingsSchema } from '@/schemas/protocols/stream/xhttp';
 
 // xray-core #6258: sessionPlacement/sessionKey were renamed to
@@ -38,29 +34,10 @@ describe('XHttpStreamSettingsSchema legacy migration', () => {
   });
 });
 
-describe('sessionID validators', () => {
-  it('accepts empty and ASCII tables, rejects non-ASCII', async () => {
-    await expect(validateSessionIDTable(null, '')).resolves.toBeUndefined();
-    await expect(validateSessionIDTable(null, 'Base62')).resolves.toBeUndefined();
-    await expect(validateSessionIDTable(null, 'ABCdef0123')).resolves.toBeUndefined();
-    await expect(validateSessionIDTable(null, ' café')).rejects.toThrow();
-  });
-
-  it('accepts a positive length/range, rejects zero or junk', async () => {
-    await expect(validateSessionIDLength(null, '')).resolves.toBeUndefined();
-    await expect(validateSessionIDLength(null, '8')).resolves.toBeUndefined();
-    await expect(validateSessionIDLength(null, '16-32')).resolves.toBeUndefined();
-    await expect(validateSessionIDLength(null, '8-8')).resolves.toBeUndefined();
-    await expect(validateSessionIDLength(null, '0-16')).rejects.toThrow();
-    await expect(validateSessionIDLength(null, '32-16')).rejects.toThrow();
-    await expect(validateSessionIDLength(null, 'abc')).rejects.toThrow();
-  });
-});
-
 // Verdicts read off `xray run -test` on 26.6.27, 26.10.10 and 26.12.22; only the one-character
 // table was worked out from the core's sum.
 describe('validateSessionIDRoom', () => {
-  const tooFew = 'pages.inbounds.form.sessionIDLengthTooShort';
+  const tooFew = 'sessionIDLengthTooShort';
 
   it.each([
     ['Base62', '6'],

@@ -7,7 +7,7 @@ const mixedLinksPath = (inboundId: number) => `/panel/api/inbounds/${inboundId}/
 export async function fetchMixedProxyLinks(inboundId: number): Promise<MixedProxyLinks> {
   const path = mixedLinksPath(inboundId);
   const msg = await HttpUtil.get(path);
-  if (!msg.success) throw new Error(msg.msg);
+  if (!msg.success) throw new Error(msg.reason);
   const links = MixedProxyLinksSchema.safeParse(msg.obj);
   if (!links.success) {
     console.warn(`[zod] ${path} response failed validation`, links.error.issues);

@@ -1,114 +1,53 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const toast = vi.hoisted(() => ({
-  success: vi.fn(),
-  error: vi.fn(),
-  warning: vi.fn(),
-  info: vi.fn(),
-  loading: vi.fn(),
-}));
-
-vi.mock('@/api/http-init', () => ({
+vi.mock('@/api/http-init', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/http-init')>()),
   httpRequest: vi.fn(),
-  HttpError: class HttpError extends Error {
-    status: number;
-    response: { status: number; statusText: string; data: unknown };
-    constructor(status: number, statusText: string, data: unknown) {
-      super(`Request failed with status ${status}`);
-      this.status = status;
-      this.response = { status, statusText, data };
-    }
-  },
-  NetworkError: class NetworkError extends Error {},
 }));
 
-vi.mock('@/utils/messageBus', () => ({
-  getMessage: () => toast,
-}));
-
-import { HttpUtil } from '@/utils';
 import { HttpError, httpRequest } from '@/api/http-init';
-import type { HttpResponse } from '@/api/http-init';
+import { HttpUtil } from '@/utils';
 
-const mockRequest = vi.mocked(httpRequest);
-const envelope = (data: unknown): HttpResponse => ({
-  ok: true,
-  status: 200,
-  statusText: 'OK',
-  data,
-});
+const answer = (data: unknown) =>
+  vi.mocked(httpRequest).mockResolvedValue({ ok: true, status: 200, statusText: 'OK', data });
 
 describe('HttpUtil', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
-  it('unwraps a success envelope and shows a success toast', async () => {
-    mockRequest.mockResolvedValue(envelope({ success: true, msg: 'done', obj: { id: 1 } }));
-
-    const msg = await HttpUtil.post('/x', { a: 1 });
-
-    expect(msg.success).toBe(true);
-    expect(msg.obj).toEqual({ id: 1 });
-    expect(toast.success).toHaveBeenCalledWith('done');
+  it('unwraps an answer', async () => {
+    answer({ success: true, msg: 'done', obj: { id: 1 } });
+    expect(await HttpUtil.post('/x', { a: 1 })).toEqual({
+      success: true,
+      msg: 'done',
+      obj: { id: 1 },
+      reason: 'done',
+    });
   });
 
-  it('suppresses the success toast with silentSuccess but still warns on nodePending', async () => {
-    mockRequest.mockResolvedValue(
-      envelope({ success: true, msg: 'saved', obj: { nodePending: true } }),
-    );
-
-    await HttpUtil.post('/x', { a: 1 }, { silentSuccess: true });
-
-    expect(toast.success).not.toHaveBeenCalled();
-    expect(toast.warning).toHaveBeenCalled();
+  // `msg` starts with the name of the request, in the language of the server.
+  it('keeps the reason of a refusal apart from its message', async () => {
+    answer({ success: false, msg: 'Save (port in use)', reason: 'port in use', obj: null });
+    expect(await HttpUtil.post('/x')).toMatchObject({ success: false, reason: 'port in use' });
   });
 
-  it('shows an error toast for a failure envelope', async () => {
-    mockRequest.mockResolvedValue(envelope({ success: false, msg: 'nope', obj: null }));
-
-    const msg = await HttpUtil.post('/x');
-
-    expect(msg.success).toBe(false);
-    expect(toast.error).toHaveBeenCalledWith('nope');
+  it('takes the reason out of the body of a failed request', async () => {
+    const body = { success: false, msg: 'Save (bad input)', reason: 'bad input' };
+    vi.mocked(httpRequest).mockRejectedValue(new HttpError(400, 'Bad Request', body));
+    expect(await HttpUtil.post('/x')).toMatchObject({ success: false, reason: 'bad input' });
   });
 
-  it('suppresses all toasts with silent', async () => {
-    mockRequest.mockResolvedValue(envelope({ success: false, msg: 'nope', obj: null }));
-
-    await HttpUtil.post('/x', undefined, { silent: true });
-
-    expect(toast.error).not.toHaveBeenCalled();
+  it('falls back to the message when a failed request says no more', async () => {
+    vi.mocked(httpRequest).mockRejectedValue(new HttpError(502, 'Bad Gateway', '<html>'));
+    expect(await HttpUtil.get('/x')).toMatchObject({
+      success: false,
+      reason: 'Request failed with status 502',
+    });
   });
 
-  it('surfaces the backend error text from a thrown HttpError body (msg field)', async () => {
-    mockRequest.mockRejectedValue(
-      new HttpError(400, 'Bad Request', { success: false, msg: 'bad input' }),
-    );
-
-    const msg = await HttpUtil.post('/x', undefined, { silent: true });
-
-    expect(msg.success).toBe(false);
-    expect(msg.msg).toBe('bad input');
-    expect(console.error).not.toHaveBeenCalled();
-  });
-
-  it('maps a thrown native error to a failure Msg via its message', async () => {
-    mockRequest.mockRejectedValue(new Error('Network down'));
-
-    const msg = await HttpUtil.get('/x', undefined, { silent: true });
-
-    expect(msg.msg).toBe('Network down');
-    expect(console.error).not.toHaveBeenCalled();
-  });
-
-  it('returns "No response data" for an empty body', async () => {
-    mockRequest.mockResolvedValue(envelope(''));
-
-    const msg = await HttpUtil.get('/x', undefined, { silent: true });
-
-    expect(msg.success).toBe(false);
-    expect(msg.msg).toBe('No response data');
+  it('does not take an empty body for a success', async () => {
+    answer('');
+    expect(await HttpUtil.get('/x')).toMatchObject({ success: false, msg: 'No response data' });
   });
 });

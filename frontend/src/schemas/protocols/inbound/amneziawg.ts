@@ -1,24 +1,17 @@
 import { z } from 'zod';
 import { OptionalClientKeepAliveSchema } from '@/schemas/primitives/keepalive';
 
-// AntD InputNumber emits null (not undefined) when the user clears it, and
-// the form store hands that null straight to safeParse on submit — a bare
-// .optional() would reject it and block the save.
+// Rows saved by older panels hold null for a number that was cleared;
+// a bare .optional() would reject it and block the save.
 const optionalClearedInt = (schema: z.ZodNumber) =>
   z.preprocess((v) => (v == null ? undefined : v), schema.optional());
 
-// Same null-absorbing preprocess for fields that keep a schema default:
-// clearing the InputNumber refills the default instead of blocking the save.
+// The same for a field with a default: null reads as that default.
 const clearedToDefault = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (v == null ? undefined : v), schema);
 
-// An AmneziaWG client (multi-client model). Same key/address fields as
-// WireguardClientSchema — the panel's generic ClientRecord already has those
-// exact keys (privateKey/publicKey/preSharedKey/allowedIPs/keepAlive), so
-// bulk operations, the QR modal and subscriptions all work unmodified — plus
-// one AmneziaWG-only addition, forwardedPorts (WireGuard's Xray-native
-// inbound has no host-level iptables layer to hang per-client DNAT off of).
-// Keys are optional on the wire — the backend generates them when absent.
+// WireguardClientSchema's fields plus forwardedPorts, which only the panel's own AmneziaWG
+// server can offer. Keys are optional on the wire: the backend generates them when absent.
 export const AmneziawgClientSchema = z.object({
   privateKey: z.string().optional(),
   publicKey: z.string().optional(),
@@ -41,8 +34,6 @@ export const AmneziawgClientSchema = z.object({
   created_at: z.number().int().optional(),
   updated_at: z.number().int().optional(),
 });
-export type AmneziawgClient = z.infer<typeof AmneziawgClientSchema>;
-
 // Server-wide AmneziaWG 3.1 obfuscation parameters and tunnel identity,
 // mirroring internal/amneziawg.ServerSettings on the Go side exactly (same
 // field names) — the listen port is not duplicated here, it's the inbound's
@@ -100,8 +91,6 @@ export const AmneziawgServerSchema = z.object({
   randomTrailers: z.boolean().default(false),
   disableCookies: z.boolean().default(false),
 });
-export type AmneziawgServer = z.infer<typeof AmneziawgServerSchema>;
-
 export const AmneziawgInboundSettingsSchema = z.object({
   server: AmneziawgServerSchema,
   clients: z.array(AmneziawgClientSchema).default([]),

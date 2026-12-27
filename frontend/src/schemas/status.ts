@@ -9,6 +9,8 @@ export const CurTotalInputSchema = z.object({
 export const NetIOSchema = z.object({
   up: z.number(),
   down: z.number(),
+  pktUp: z.number().optional(),
+  pktDown: z.number().optional(),
 });
 
 export const NetTrafficSchema = z.object({
@@ -49,6 +51,7 @@ export const StatusSchema = z.object({
   mem: CurTotalInputSchema.optional(),
   netIO: NetIOSchema.optional(),
   netTraffic: NetTrafficSchema.optional(),
+  diskIO: z.object({ read: z.number(), write: z.number() }).optional(),
   publicIP: PublicIPSchema.optional(),
   swap: CurTotalInputSchema.optional(),
   tcpCount: z.number().optional(),

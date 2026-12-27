@@ -18,9 +18,8 @@ export async function parseOutboundLink(
   if (options.includeProxy) body.includeProxy = 'true';
   const msg = await HttpUtil.post('/panel/api/xray/parseOutboundLink', body, {
     signal: options.signal,
-    silent: true,
   });
-  if (!msg.success) return { ok: false, error: msg.msg };
+  if (!msg.success) return { ok: false, error: msg.reason };
   const parsed = ParsedOutboundSchema.safeParse(msg.obj);
   return parsed.success
     ? { ok: true, outbound: parsed.data }

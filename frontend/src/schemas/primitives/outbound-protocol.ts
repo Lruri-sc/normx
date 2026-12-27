@@ -26,22 +26,6 @@ export const OutboundProtocols = Object.freeze({
   Loopback: 'loopback',
 });
 
-export const OutboundDomainStrategies = Object.freeze([
-  'AsIs',
-  'UseIP',
-  'UseIPv4',
-  'UseIPv6',
-  'UseIPv6v4',
-  'UseIPv4v6',
-  'ForceIP',
-  'ForceIPv6v4',
-  'ForceIPv6',
-  'ForceIPv4v6',
-  'ForceIPv4',
-] as const);
-
-export type OutboundDomainStrategy = (typeof OutboundDomainStrategies)[number];
-
 // The core's own second names for two outbounds; the panel stores the first ones.
 const OUTBOUND_PROTOCOL_ALIASES: Readonly<Record<string, string>> = {
   direct: OutboundProtocols.Freedom,

@@ -19,8 +19,6 @@ export const MasqueClientSchema = z.object({
   created_at: z.number().int().optional(),
   updated_at: z.number().int().optional(),
 });
-export type MasqueClient = z.infer<typeof MasqueClientSchema>;
-
 export const MASQUE_DEFAULT_ADDRESS_POOL = ['10.14.0.1/24', 'fd14::1/64'];
 
 export const MasqueInboundSettingsSchema = z.object({

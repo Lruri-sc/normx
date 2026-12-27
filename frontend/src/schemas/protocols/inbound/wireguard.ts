@@ -1,8 +1,7 @@
 import { z } from 'zod';
 
-// AntD InputNumber emits null (not undefined) when the user clears it, and
-// the form store hands that null straight to safeParse on submit — a bare
-// .optional() would reject it and block the save.
+// Rows saved by older panels hold null for a number that was cleared;
+// a bare .optional() would reject it and block the save.
 const optionalClearedInt = (schema: z.ZodNumber) =>
   z.preprocess((v) => (v == null ? undefined : v), schema.optional());
 
@@ -50,8 +49,6 @@ export const WireguardClientSchema = z.object({
   created_at: z.number().int().optional(),
   updated_at: z.number().int().optional(),
 });
-export type WireguardClient = z.infer<typeof WireguardClientSchema>;
-
 export const WireguardInboundSettingsSchema = z.object({
   mtu: optionalClearedInt(z.number().int().min(1)),
   secretKey: z.string().min(1),

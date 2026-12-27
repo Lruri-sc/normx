@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildTuicClientConfig } from '@/pages/clients/tuicConfig';
-import type { ClientRecord, InboundOption } from '@/hooks/useClients';
+import { buildTuicClientConfig } from '@/lib/clients/tuic-config';
+import type { ClientRecord, InboundOption } from '@/schemas/client';
 
 const client: ClientRecord = {
   id: 1,

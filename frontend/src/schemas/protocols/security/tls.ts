@@ -3,8 +3,6 @@ import { z } from 'zod';
 import { SockoptStreamSettingsSchema } from '@/schemas/protocols/stream/sockopt';
 
 export const TlsVersionSchema = z.enum(['1.0', '1.1', '1.2', '1.3']);
-export type TlsVersion = z.infer<typeof TlsVersionSchema>;
-
 // Xray's uTLS fingerprints — used both for TLS and Reality. Kept here (not
 // in primitives/) because the only consumer is security/tls.ts and
 // security/reality.ts via re-import.
@@ -27,17 +25,9 @@ export const UtlsFingerprintSchema = z.enum([
   'hellochrome_155',
   'hellosafari_26_3',
 ]);
-export type UtlsFingerprint = z.infer<typeof UtlsFingerprintSchema>;
-
 export const TlsFingerprintSchema = z.union([UtlsFingerprintSchema, z.literal('')]);
-export type TlsFingerprint = z.infer<typeof TlsFingerprintSchema>;
-
 export const AlpnSchema = z.enum(['h3', 'h2', 'http/1.1']);
-export type Alpn = z.infer<typeof AlpnSchema>;
-
 export const TlsCertUsageSchema = z.enum(['encipherment', 'verify', 'issue']);
-export type TlsCertUsage = z.infer<typeof TlsCertUsageSchema>;
-
 // TLS certs on the wire come in two shapes — file-backed or inline. The
 // panel class collapses them into one with a `useFile` boolean; we model
 // the wire shape as a DU so saves round-trip without the boolean leaking.
@@ -65,8 +55,6 @@ export const TlsCertSchema = z.union([
   TlsCertFileSchema.extend({ usage: z.literal('verify'), keyFile: z.string().optional() }),
   TlsCertInlineSchema.extend({ usage: z.literal('verify'), key: z.array(z.string()).optional() }),
 ]);
-export type TlsCert = z.infer<typeof TlsCertSchema>;
-
 // A stored certificate predates the panel's `useFile` toggle when the boolean is
 // absent; infer the editor mode from whichever half of the credential is filled.
 export function tlsCertUsesFiles(cert: {
@@ -92,11 +80,6 @@ export function isCertPinList(value: string): boolean {
     .every((pin) => pin === '' || /^[0-9a-f]{64}$/i.test(pin));
 }
 
-export const CertPinListSchema = z
-  .string()
-  .default('')
-  .refine(isCertPinList, 'pages.xray.outboundForm.pinnedSha256Invalid');
-
 export const TlsClientSettingsSchema = z.object({
   // '' = None. Hysteria rejects uTLS fingerprints, and a chrome default
   // silently flipped the form's None back to chrome on every save.
@@ -109,8 +92,6 @@ export const TlsClientSettingsSchema = z.object({
   // which xray-core removed after 2026-06-01.
   verifyPeerCertByName: z.string().default(''),
 });
-export type TlsClientSettings = z.infer<typeof TlsClientSettingsSchema>;
-
 // `serverName` is the SNI; the class field is `sni` internally but on the
 // wire stays `serverName` to match Xray's config schema.
 export const TlsStreamSettingsSchema = z.object({
@@ -137,4 +118,3 @@ export const TlsStreamSettingsSchema = z.object({
     verifyPeerCertByName: '',
   }),
 });
-export type TlsStreamSettings = z.infer<typeof TlsStreamSettingsSchema>;

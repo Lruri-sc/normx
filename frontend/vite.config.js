@@ -54,7 +54,7 @@ function refreshBasePath() {
 
 function readPanelVersion() {
   try {
-    const versionFile = path.resolve(import.meta.dirname, '..', 'config', 'version');
+    const versionFile = path.resolve(import.meta.dirname, '../internal/config/version');
     return fs.readFileSync(versionFile, 'utf8').trim();
   } catch (_e) {
     return '';
@@ -70,8 +70,7 @@ function injectBasePathPlugin() {
     transformIndexHtml(html) {
       const basePath = refreshBasePath();
       const escaped = basePath.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-      const version = readPanelVersion().replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-      const tag = `<script>window.X_UI_BASE_PATH="${escaped}";window.X_UI_CUR_VER="${version}";</script>`;
+      const tag = `<script>window.X_UI_BASE_PATH="${escaped}";</script><meta name="panel-version" content="${readPanelVersion()}">`;
       return html.replace('</head>', `${tag}</head>`);
     },
   };
@@ -85,6 +84,42 @@ function rocketLoaderOptOutPlugin() {
     apply: 'build',
     transformIndexHtml(html) {
       return html.replaceAll('<script ', '<script data-cfasync="false" ');
+    },
+  };
+}
+
+// Whoever signs in wants the panel next, so the login page names its files: they are
+// fetched while the password is being typed.
+function panelAheadPlugin() {
+  return {
+    name: 'xui-panel-ahead',
+    apply: 'build',
+    transformIndexHtml(_html, { path: page, bundle }) {
+      if (page !== '/login.html') return [];
+      const filesOf = (name) => {
+        const entry = Object.values(bundle).find((file) => file.isEntry && file.name === name);
+        const files = new Set([entry.fileName]);
+        for (const file of files) for (const next of bundle[file].imports) files.add(next);
+        return files;
+      };
+      return [...filesOf('index').difference(filesOf('login'))].map((file) => ({
+        tag: 'link',
+        attrs: { rel: 'prefetch', as: 'script', crossorigin: true, href: `/${file}` },
+        injectTo: 'head',
+      }));
+    },
+  };
+}
+
+// Every copy of the font has to come with its licence, and what is built is a copy.
+function fontLicencePlugin() {
+  const beside = 'src/app/ui/fonts/LICENSE.md';
+  return {
+    name: 'xui-font-licence',
+    apply: 'build',
+    generateBundle() {
+      const source = fs.readFileSync(path.resolve(import.meta.dirname, beside));
+      this.emitFile({ type: 'asset', fileName: 'assets/iAWriterMonoS-LICENSE.md', source });
     },
   };
 }
@@ -164,59 +199,14 @@ function makeBackendProxy(target) {
   };
 }
 
-// Deps only reachable through swagger-ui-react (verified via `npm ls`). The
-// catch-all `vendor` chunk would otherwise eager-load them on first paint,
-// although the api-docs page is the only lazy route importing them.
-const SWAGGER_ONLY_DEPS = [
-  '@babel/runtime-corejs3',
-  '@scarf/scarf',
-  '@swagger-api/apidom-',
-  '@swaggerexpert/',
-  'base64-js',
-  'buffer',
-  'classnames',
-  'css.escape',
-  'deep-extend',
-  'dompurify',
-  'fast-json-patch',
-  'highlight.js',
-  'highlightjs-vue',
-  'ieee754',
-  'immutable',
-  'js-file-download',
-  'js-yaml',
-  'lodash',
-  'lowlight',
-  'neotraverse',
-  'node-abort-controller',
-  'openapi-path-templating',
-  'openapi-server-url-templating',
-  'prismjs',
-  'prop-types',
-  'ramda',
-  'ramda-adjunct',
-  'randexp',
-  'react-copy-to-clipboard',
-  'react-debounce-input',
-  'react-immutable-proptypes',
-  'react-immutable-pure-component',
-  'react-inspector',
-  'react-redux',
-  'react-syntax-highlighter',
-  'redux',
-  'redux-immutable',
-  'remarkable',
-  'reselect',
-  'serialize-error',
-  'sha.js',
-  'url-parse',
-  'xml',
-  'xml-but-prettier',
-  'zenscroll',
-];
-
 export default defineConfig({
-  plugins: [react(), injectBasePathPlugin(), rocketLoaderOptOutPlugin()],
+  plugins: [
+    react(),
+    injectBasePathPlugin(),
+    panelAheadPlugin(),
+    fontLicencePlugin(),
+    rocketLoaderOptOutPlugin(),
+  ],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, 'src'),
@@ -229,18 +219,16 @@ export default defineConfig({
           runtime: `((window.X_UI_BASE_PATH||'/')+${JSON.stringify(filename)})`,
         };
       }
+      // A stylesheet cannot read the base path, so it looks beside itself.
+      if (hostType === 'css') return { relative: true };
       return undefined;
     },
   },
   build: {
     outDir,
     emptyOutDir: true,
-    // Everything in outDir is embedded into the Go binary via embed.FS, so
-    // production sourcemaps (~18MB across 112 files, 72% of dist) ship inside
-    // every release build. Nothing consumes them there; `npm run dev` serves
-    // its own maps regardless of this setting. To debug a minified bundle
-    // (including the XUI_DEBUG serve-from-disk path), build once with
-    // XUI_SOURCEMAP=true — no tracked-file edit to accidentally commit.
+    // outDir is embedded into the Go binary, so maps would ship in every release.
+    // To debug a minified bundle, build once with XUI_SOURCEMAP=true.
     sourcemap: process.env.XUI_SOURCEMAP === 'true',
     target: 'es2020',
     chunkSizeWarningLimit: 1500,
@@ -250,56 +238,14 @@ export default defineConfig({
         login: path.resolve(import.meta.dirname, 'login.html'),
         subpage: path.resolve(import.meta.dirname, 'subpage.html'),
       },
-      output: {
-        manualChunks(id) {
-          if (!id.includes('node_modules')) return undefined;
-          if (id.includes('/node_modules/antd/')) return 'vendor-antd';
-          if (id.includes('/@ant-design/icons/') || id.includes('/@ant-design/icons-svg/')) return 'vendor-icons';
-          if (
-            id.includes('/node_modules/@rc-component/')
-            || id.includes('/node_modules/rc-')
-            || id.includes('/@ant-design/cssinjs')
-            || id.includes('/@ant-design/colors')
-            || id.includes('/@ant-design/fast-color')
-            || id.includes('/@ant-design/react-slick')
-            || id.includes('/@ctrl/tinycolor')
-          ) return 'vendor-antd';
-          if (
-            id.includes('/node_modules/react-i18next/')
-            || id.includes('/node_modules/i18next/')
-          ) return 'vendor-i18next';
-          if (
-            id.includes('/node_modules/react/')
-            || id.includes('/node_modules/react-dom/')
-            || id.includes('/node_modules/scheduler/')
-          ) return 'vendor-react';
-          if (
-            id.includes('/node_modules/codemirror/')
-            || id.includes('/node_modules/@codemirror/')
-            || id.includes('/node_modules/@lezer/')
-          ) return 'vendor-codemirror';
-          if (id.includes('/node_modules/persian-calendar-suite/')) return 'vendor-jalali';
-          if (id.includes('/node_modules/otpauth/')) return 'vendor-otpauth';
-          if (id.includes('/node_modules/@tanstack/')) return 'vendor-tanstack';
-          if (id.includes('/node_modules/react-router')) return 'vendor-router';
-          if (
-            id.includes('/node_modules/swagger-ui-react/')
-            || id.includes('/node_modules/swagger-ui/')
-            || id.includes('/node_modules/swagger-client/')
-            || SWAGGER_ONLY_DEPS.some((dep) => id.includes(`/node_modules/${dep}/`))
-          ) return 'vendor-swagger';
-          if (id.includes('/node_modules/uplot/')) return 'vendor-uplot';
-          if (id.includes('dayjs')) return 'vendor-dayjs';
-          return 'vendor';
-        },
-      },
     },
   },
   server: {
     port: 5173,
     strictPort: true,
     proxy: {
-      '^/(?:[^/]+/)?(login|logout|getTwoFactorEnable|csrf-token|sponsors|panel|server)(?:/|\\?|$)': makeBackendProxy(BACKEND_TARGET),
+      '^/(?:[^/]+/)?(login|logout|getTwoFactorEnable|csrf-token|panel|server)(?:/|\\?|$)':
+        makeBackendProxy(BACKEND_TARGET),
       '^/(?:\\?|$)': makeBackendProxy(BACKEND_TARGET),
       '^/[^/]+/(?:\\?|$)': makeBackendProxy(BACKEND_TARGET),
       // No changeOrigin: the panel rejects an upgrade whose Origin port differs

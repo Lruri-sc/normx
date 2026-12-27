@@ -30,14 +30,14 @@ const InboundTlsCertSchema = InboundTlsCertFieldsSchema.superRefine((cert, ctx) 
     ctx.addIssue({
       code: 'custom',
       path: [useFile ? 'certificateFile' : 'certificate'],
-      message: 'pages.inbounds.form.tlsCertificateRequired',
+      message: 'tlsCertificateRequired',
     });
   }
   if (cert.usage !== 'verify' && !hasKey) {
     ctx.addIssue({
       code: 'custom',
       path: [useFile ? 'keyFile' : 'key'],
-      message: 'pages.inbounds.form.tlsPrivateKeyRequired',
+      message: 'tlsPrivateKeyRequired',
     });
   }
 }).transform((cert) => {
@@ -52,7 +52,7 @@ const InboundTlsSettingsSchema = TlsStreamSettingsSchema.extend({
     .array(InboundTlsCertSchema)
     .default([])
     .refine((certificates) => certificates.some((cert) => cert.usage !== 'verify'), {
-      error: 'pages.inbounds.form.tlsServerCertificateRequired',
+      error: 'tlsServerCertificateRequired',
     }),
 });
 
@@ -61,8 +61,6 @@ const InboundSecuritySettingsSchema = securitySettingsSchemaFor(InboundTlsSettin
 export const InboundStreamFormSchema = NetworkSettingsSchema.and(InboundSecuritySettingsSchema).and(
   StreamExtrasSchema,
 );
-export type InboundStreamFormValues = z.infer<typeof InboundStreamFormSchema>;
-
 export const TrafficResetSchema = z.enum(['never', 'hourly', 'daily', 'weekly', 'monthly']);
 export type TrafficReset = z.infer<typeof TrafficResetSchema>;
 export const ShareAddrStrategySchema = z.enum(['node', 'listen', 'custom']);
@@ -85,8 +83,6 @@ export const InboundDbFieldsSchema = z.object({
   excludeFromSub: z.boolean().default(false),
   disableFlow: z.boolean().default(false),
 });
-export type InboundDbFields = z.infer<typeof InboundDbFieldsSchema>;
-
 export const InboundFormBaseSchema = z.object({
   remark: z.string().default(''),
   enable: z.boolean().default(true),
@@ -105,8 +101,6 @@ export const InboundFormBaseSchema = z.object({
   }),
   streamSettings: InboundStreamFormSchema.optional(),
 });
-export type InboundFormBase = z.infer<typeof InboundFormBaseSchema>;
-
 // Full form values = base + db fields + protocol-discriminated settings.
 // Consumers narrow on `.protocol` to access the matching settings branch.
 export const InboundFormSchema = InboundFormBaseSchema.and(InboundDbFieldsSchema)
@@ -155,14 +149,3 @@ export const InboundFormSchema = InboundFormBaseSchema.and(InboundDbFieldsSchema
     }
   });
 export type InboundFormValues = z.infer<typeof InboundFormSchema>;
-
-export const FallbackRowSchema = z.object({
-  rowKey: z.string(),
-  childId: z.number().int().nullable(),
-  name: z.string().default(''),
-  alpn: z.string().default(''),
-  path: z.string().default(''),
-  dest: z.string().default(''),
-  xver: z.number().int().min(0).max(2).default(0),
-});
-export type FallbackRow = z.infer<typeof FallbackRowSchema>;

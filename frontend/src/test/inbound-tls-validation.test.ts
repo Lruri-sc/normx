@@ -30,7 +30,7 @@ describe('inbound TLS certificate validation', () => {
     if (result.success) return;
     expect(result.error.issues[0]).toMatchObject({
       path: ['streamSettings', 'tlsSettings', 'certificates', 0, 'certificateFile'],
-      message: 'pages.inbounds.form.tlsCertificateRequired',
+      message: 'tlsCertificateRequired',
     });
   });
 

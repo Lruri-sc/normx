@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { syncObservatories } from '@/pages/xray/balancers/balancer-helpers';
-import type { XraySettingsValue } from '@/hooks/useXraySetting';
+import { syncObservatories } from '@/lib/xray/balancer-observers';
+import type { XraySettingsValue } from '@/api/xray-config';
 
 function tpl(
   routing: Record<string, unknown>,
@@ -406,5 +406,23 @@ describe('syncObservatories', () => {
     expect(new Set((t.burstObservatory as { subjectSelector: string[] }).subjectSelector)).toEqual(
       new Set(['prefixC', 'prefixB']),
     );
+  });
+});
+
+// Deleting the last leastLoad group used to put everyone else's test back to Google, every minute.
+describe('when one kind of observer takes over from the other', () => {
+  const fastest = { tag: 'lp', selector: ['a'], strategy: { type: 'leastPing' } };
+  const steadiest = { tag: 'll', selector: ['b'], strategy: { type: 'leastLoad' } };
+
+  it('goes on testing the same page as often as before', () => {
+    const plain = { subjectSelector: ['a'], probeURL: 'https://a.example/', probeInterval: '5m' };
+    const t = tpl({ balancers: [fastest, steadiest] }, { observatory: plain });
+    syncObservatories(t);
+    expect(t.burstObservatory).toMatchObject({
+      pingConfig: { destination: 'https://a.example/', interval: '5m', sampling: 2 },
+    });
+    (t.routing as { balancers: unknown[] }).balancers.pop();
+    syncObservatories(t);
+    expect(t.observatory).toEqual({ ...plain, enableConcurrency: true });
   });
 });

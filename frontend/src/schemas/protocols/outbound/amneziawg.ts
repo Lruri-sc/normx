@@ -9,8 +9,6 @@ export const AmneziaWGOutboundPeerSchema = z.object({
   endpoint: z.string().default(''),
   keepAlive: z.number().int().min(0).default(0),
 });
-export type AmneziaWGOutboundPeer = z.infer<typeof AmneziaWGOutboundPeerSchema>;
-
 export const AmneziaWGOutboundSettingsSchema = z.object({
   // 0 = unset, so the backend derives MTU from S4 (amneziawg.EffectiveMTU);
   // a pinned 1420 fragments every full-size packet once S4 exceeds 20.
@@ -47,4 +45,3 @@ export const AmneziaWGOutboundSettingsSchema = z.object({
   disableCookies: z.boolean().default(true),
   peers: z.array(AmneziaWGOutboundPeerSchema).default([]),
 });
-export type AmneziaWGOutboundSettings = z.infer<typeof AmneziaWGOutboundSettingsSchema>;

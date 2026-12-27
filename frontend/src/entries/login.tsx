@@ -1,35 +1,29 @@
 import { createRoot } from 'react-dom/client';
-import { message } from 'antd';
-import 'antd/dist/reset.css';
-import '@/styles/bidi.css';
 
 import { setupHttp } from '@/api/http-init';
-import { applyDocumentTitle } from '@/utils';
-import { readyI18n } from '@/i18n/react';
-import { AntdRootConfig } from '@/i18n/AntdRootConfig';
-import { ThemeProvider } from '@/hooks/useTheme';
-import { QueryProvider } from '@/api/QueryProvider';
-import LoginPage from '@/pages/login/LoginPage';
+import { arrive } from '@/app/arrive';
+import { Login } from '@/app/pages/login';
+import { recoverFromUpdates } from '@/app/recover';
+import '@/app/ui/css/index.css';
+import { startLang } from '@/app/ui/lang';
+import { startTheme } from '@/app/ui/theme';
 
+recoverFromUpdates(import.meta.url);
 setupHttp();
-applyDocumentTitle();
+startLang();
+startTheme();
 
-const messageContainer = document.getElementById('message');
-if (messageContainer) {
-  message.config({ getContainer: () => messageContainer });
+const app = document.getElementById('app');
+if (app) {
+  const root = createRoot(app);
+  root.render(<Login onIn={() => arrive(root)} />);
 }
 
-readyI18n().then(() => {
-  const root = document.getElementById('app');
-  if (root) {
-    createRoot(root).render(
-      <AntdRootConfig>
-        <ThemeProvider>
-          <QueryProvider>
-            <LoginPage />
-          </QueryProvider>
-        </ThemeProvider>
-      </AntdRootConfig>,
-    );
-  }
-});
+// Safari leaves the files of the panel for later; asked for by hand, they are in its cache.
+if (!document.createElement('link').relList.supports('prefetch')) {
+  window.addEventListener('load', () => {
+    for (const { href } of document.querySelectorAll<HTMLLinkElement>('link[rel="prefetch"]')) {
+      fetch(href).catch(() => undefined);
+    }
+  });
+}

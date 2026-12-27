@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { InboundOption } from '@/hooks/useClients';
+import type { InboundOption } from '@/schemas/client';
 import { allHostsExcluded, hostLinksClosed, withHostEndpoints } from '@/lib/hosts/host-link';
-import { tunnelConfigEndpoints } from '@/pages/clients/tunnelEndpoints';
+import { tunnelConfigEndpoints } from '@/lib/clients/tunnel-endpoints';
 import { InboundSchema } from '@/schemas/api/inbound';
 import type { HostRecord } from '@/schemas/api/host';
 

@@ -1,11 +1,6 @@
 import { z } from 'zod';
 import { DnsObjectSchema, renameToKnownKeys } from './dns';
-import {
-  BalancerObjectSchema,
-  BalancerStrategySettingsSchema,
-  BalancerStrategyTypeSchema,
-  RuleObjectSchema,
-} from './routing';
+import { BalancerObjectSchema, RuleObjectSchema } from './routing';
 
 const XraySettingsInnerSchema = z
   .object({
@@ -61,7 +56,6 @@ const OpenVPNStatusSchema = z.object({
   state: z.enum(['connecting', 'connected', 'reconnecting', 'error']),
   error: z.string().optional(),
 });
-export type OpenVPNStatus = z.infer<typeof OpenVPNStatusSchema>;
 export const OpenVPNStatusMapSchema = z.record(z.string(), OpenVPNStatusSchema);
 
 export const XrayConfigPayloadSchema = z
@@ -84,14 +78,6 @@ export const XrayConfigPayloadSchema = z
     geodataSources: z.array(z.object({ url: z.string(), file: z.string() })).optional(),
   })
   .loose();
-
-export const OutboundTrafficRowSchema = z.object({
-  tag: z.string(),
-  up: z.number(),
-  down: z.number(),
-});
-
-export const OutboundTrafficListSchema = z.array(OutboundTrafficRowSchema);
 
 export const OutboundTestResultSchema = z
   .object({
@@ -134,53 +120,6 @@ export const OutboundTestResultSchema = z
 // Batch results from /xray/testOutbounds, aligned with the request order.
 export const OutboundTestResultListSchema = z.array(OutboundTestResultSchema);
 
-export const RuleFormSchema = z.object({
-  enabled: z.boolean(),
-  comment: z.string(),
-  domain: z.string(),
-  ip: z.string(),
-  port: z.string(),
-  sourcePort: z.string(),
-  vlessRoute: z.string(),
-  network: z.string(),
-  sourceIP: z.string(),
-  user: z.string(),
-  inboundTag: z.array(z.string()),
-  protocol: z.array(z.string()),
-  attrs: z.array(z.tuple([z.string(), z.string()])),
-  localIP: z.string(),
-  localPort: z.string(),
-  process: z.array(z.string()),
-  localOS: z.array(z.string()),
-  outboundTag: z.string(),
-  balancerTag: z.string(),
-  ruleTag: z.string(),
-  webhookUrl: z.string(),
-  webhookDeduplication: z.number().int().min(0).nullable(),
-  webhookHeaders: z.record(z.string(), z.string()),
-});
-
-export const BalancerFormSchema = z.object({
-  tag: z
-    .string()
-    .trim()
-    .min(1, 'pages.xray.balancerTagRequired')
-    .refine((val) => !val.startsWith('_bl_'), { error: 'pages.xray.balancer.reservedPrefix' }),
-  strategy: BalancerStrategyTypeSchema.default('random'),
-  selector: z.array(z.string()).min(1, 'pages.xray.balancerSelectorRequired'),
-  fallbackTag: z.string().default(''),
-  settings: BalancerStrategySettingsSchema.optional(),
-});
-
-export const OutboundTagSchema = z
-  .string()
-  .trim()
-  .min(1, 'pages.xray.outboundTagRequired')
-  .refine((val) => !val.startsWith('_bl_'), { error: 'pages.xray.balancer.reservedPrefix' });
-
-export type BalancerFormValues = z.infer<typeof BalancerFormSchema>;
-export type RuleFormValues = z.infer<typeof RuleFormSchema>;
 export type XraySettingsValue = z.infer<typeof XraySettingsValueSchema>;
 export type XrayConfigPayload = z.infer<typeof XrayConfigPayloadSchema>;
-export type OutboundTrafficRow = z.infer<typeof OutboundTrafficRowSchema>;
 export type OutboundTestResult = z.infer<typeof OutboundTestResultSchema>;

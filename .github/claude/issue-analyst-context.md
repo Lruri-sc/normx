@@ -41,7 +41,7 @@ question it already answers.
 - Storage: SQLite by default (`/etc/x-ui/x-ui.db` on Linux, the executable
   directory on Windows) or PostgreSQL (`XUI_DB_TYPE` / `XUI_DB_DSN`). The SQLite
   driver is CGo, so `CGO_ENABLED=0` builds fail.
-- Frontend: React 19 + Ant Design 6 + Vite 8 + TypeScript in `frontend/`, built
+- Frontend: React 19 + React Aria + Vite 8 + TypeScript in `frontend/`, built
   into `internal/web/dist/` (gitignored) and embedded with `embed.FS`.
 
 ## Where things live
@@ -170,7 +170,7 @@ change runs only `docs-ci.yml`.
 | `shell-lint` | actionlint, shellcheck and the installer and IP-certificate script tests |
 | `fuzz-smoke` | 30s each on `FuzzParseLink` and `FuzzDecodeCertPin` |
 | `codegen` | `npm run gen` then `git diff --exit-code` on the generated files, and the docs copy of `openapi.json` |
-| `frontend` | lint, format:check, typecheck, `npm test` (Vitest + headless-Chromium Storybook), build, build-storybook, `npm audit` |
+| `frontend` | lint, format:check, typecheck, `npm test` (Vitest), build, `npm audit` |
 
 **What CI does NOT prove.** These test families `t.Skip` unless an environment
 variable is set, and only the job named here sets it, so every other job skips

@@ -21,8 +21,6 @@ export const HysteriaClientSchema = z.object({
   created_at: z.number().int().optional(),
   updated_at: z.number().int().optional(),
 });
-export type HysteriaClient = z.infer<typeof HysteriaClientSchema>;
-
 export const HysteriaInboundSettingsSchema = z.object({
   version: z.preprocess(() => 2, z.literal(2)).default(2),
   clients: z.array(HysteriaClientSchema).default([]),

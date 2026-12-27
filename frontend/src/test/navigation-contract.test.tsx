@@ -1,57 +1,51 @@
 import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 
+import { matchRoutes } from 'react-router';
+import type { RouteObject } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
-import { PALETTE_KEYWORDS } from '@/components/command-palette/CommandPalette';
-import { PANEL_ROUTES, PANEL_ROUTE_PATHS } from '@/routes/panelRoutes';
-import { routes } from '@/routes';
+import { MOVED, routes } from '@/app/routes';
+import { CATEGORIES } from '@/app/pages/prefs/around';
+import { SECTIONS } from '@/app/ui/shell';
 
-// Four hand-kept nav lists let a page go missing from the sidebar or fall back to the "3X-UI"
-// title; the manifest replaced them, and these tests hold it to the router and the bundle.
+import { listFiles } from './list-files';
 
-const translationDir = resolve(process.cwd(), '..', 'internal', 'web', 'translation');
-
-function flattenKeys(obj: Record<string, unknown>, prefix = ''): string[] {
-  const keys: string[] = [];
-  for (const [k, v] of Object.entries(obj)) {
-    const key = `${prefix}${k}`;
-    if (v !== null && typeof v === 'object') {
-      keys.push(...flattenKeys(v as Record<string, unknown>, `${key}.`));
-    } else {
-      keys.push(key);
-    }
-  }
-  return keys;
+const pages = routes[0].children as RouteObject[];
+/** The page an address opens, followed through a move, or nothing when there is none. */
+function pageAt(address: string): string | undefined {
+  const path = address.split('?')[0];
+  const hit = matchRoutes([{ path: '/', children: pages }], path)?.at(-1);
+  const { cat } = hit?.params ?? {};
+  return cat && !CATEGORIES.some(({ id }) => id === cat)
+    ? undefined
+    : (hit?.route.path ?? (hit && '/'));
 }
 
-describe('panel navigation', () => {
-  it('lists every route once', () => {
-    expect(new Set(PANEL_ROUTE_PATHS).size).toBe(PANEL_ROUTE_PATHS.length);
+describe('addresses', () => {
+  it('leads from every section of the bar to a page', () => {
+    expect(Object.keys(SECTIONS).filter((path) => !pageAt(path))).toEqual([]);
   });
 
-  it('routes every manifest path', () => {
-    const childPaths = (routes[0].children ?? []).map((child) =>
-      child.index ? '/' : `/${child.path ?? ''}`,
+  it('leads from every address that moved to a page that stayed', () => {
+    const lost = Object.values(MOVED).filter((to) => !pageAt(to) || to in MOVED);
+    expect(lost).toEqual([]);
+  });
+
+  // A link nobody pressed while testing is found here: its page was renamed, or never was.
+  it('has a page behind every address written in the pages', () => {
+    const root = resolve(process.cwd(), 'src/app');
+    const files = listFiles(root, { extensions: ['.ts', '.tsx', '.json'] });
+    const address =
+      /['"`](\/(?:users|network|settings|servers|log|metrics|search|api-docs)(?:[/?][^'"`\s]*)?)['"`]/g;
+    const seen = files.flatMap((file) =>
+      Array.from(readFileSync(file, 'utf8').matchAll(address), (m) => ({ file, to: m[1] })),
     );
-    expect(childPaths.sort()).toEqual([...PANEL_ROUTE_PATHS].sort());
-  });
-
-  it('translates every title key', () => {
-    const enKeys = new Set(
-      flattenKeys(
-        JSON.parse(readFileSync(join(translationDir, 'en-US.json'), 'utf8')) as Record<
-          string,
-          unknown
-        >,
-      ),
-    );
-    for (const route of PANEL_ROUTES) {
-      expect(enKeys.has(route.titleKey)).toBe(true);
-    }
-  });
-
-  it('gives every route command-palette keywords', () => {
-    expect(Object.keys(PALETTE_KEYWORDS).sort()).toEqual([...PANEL_ROUTE_PATHS].sort());
+    expect(seen.length).toBeGreaterThan(60);
+    const dead = seen.filter(({ to }) => {
+      const known = to.replace(/^\/settings\/\$\{[^}]*\}/, '/settings/sub');
+      return !pageAt(known.replace(/\$\{[^}]*\}/g, '1'));
+    });
+    expect(dead.map(({ file, to }) => `${file.slice(root.length)}: ${to}`)).toEqual([]);
   });
 });

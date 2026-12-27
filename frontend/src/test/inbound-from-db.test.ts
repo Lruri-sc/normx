@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { inboundFromDb } from '@/lib/xray/inbound-from-db';
-import { genWireguardConfigs, genWireguardLinks } from '@/lib/xray/inbound-link';
-import { canEnableTlsFlow, isSS2022 } from '@/lib/xray/protocol-capabilities';
+import { genWireguardLinks, genWireguardPeerConfigs } from '@/lib/xray/inbound-link';
+import { canEnableTlsFlow } from '@/lib/xray/protocol-capabilities';
 
 const FALLBACK_HOST = 'panel.example.test';
 
@@ -52,7 +52,7 @@ describe('inboundFromDb', () => {
     expect((inbound.streamSettings as { security?: string })?.security).toBe('tls');
   });
 
-  // Links and the info modal read the transport from here, and only under the panel's names.
+  // Links read the transport from here, and only under the panel's names.
   it('reads a stored raw transport as tcp', () => {
     const { streamSettings } = inboundFromDb({
       ...BASE_DB_FIELDS,
@@ -110,7 +110,7 @@ describe('inboundFromDb', () => {
     expect(inbound.sniffing).toEqual({});
   });
 
-  it('feeds genWireguardConfigs + genWireguardLinks for wireguard peers', () => {
+  it('feeds the .conf and link generators for wireguard peers', () => {
     const raw = {
       ...BASE_DB_FIELDS,
       protocol: 'wireguard',
@@ -130,22 +130,19 @@ describe('inboundFromDb', () => {
       streamSettings: '',
     };
     const inbound = inboundFromDb(raw);
-    const configs = genWireguardConfigs({ inbound, remark: 'wg', fallbackHostname: FALLBACK_HOST });
-    expect(configs).toContain('[Interface]');
-    expect(configs).toContain('[Peer]');
+    const [[config]] = genWireguardPeerConfigs({
+      inbound,
+      remark: 'wg',
+      fallbackHostname: FALLBACK_HOST,
+    });
+    expect(config).toContain('Address = 10.0.0.2/32');
+    expect(config).toContain('PersistentKeepalive = 25');
     const links = genWireguardLinks({ inbound, remark: 'wg', fallbackHostname: FALLBACK_HOST });
     expect(links).toMatch(/^wireguard:\/\//);
   });
 });
 
 describe('protocol-capability helpers with raw coerced shapes', () => {
-  it('isSS2022 detects 2022-blake3 family', () => {
-    expect(
-      isSS2022({ protocol: 'shadowsocks', settings: { method: '2022-blake3-aes-128-gcm' } }),
-    ).toBe(true);
-    expect(isSS2022({ protocol: 'shadowsocks', settings: { method: 'aes-256-gcm' } })).toBe(false);
-  });
-
   it('canEnableTlsFlow gates on vless + tcp + tls/reality', () => {
     expect(
       canEnableTlsFlow({

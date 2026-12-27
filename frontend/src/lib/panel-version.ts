@@ -82,32 +82,6 @@ function isBehindWithinChannel(
   return compareVersionParts(latestParts, currentParts) > 0;
 }
 
-// Format a panel version for display. Dev builds report a "dev+<commit>"
-// identity (see config.GetPanelVersion); show those — and any other
-// non-numeric label — verbatim. Semantic versions get a single normalized "v"
-// prefix, so a raw "v3.4.0" tag and a bare "3.4.0" both render as "v3.4.0"
-// instead of doubling up to "vv3.4.0".
-export function formatPanelVersion(version: string | undefined | null): string {
-  const v = (version || '').trim();
-  if (!v) return '';
-  const normalized = v.replace(/^v/i, '');
-  return /^\d/.test(normalized) ? `v${normalized}` : v;
-}
-
-export function isPanelUpdateAvailable(latest: string, current: string): boolean {
-  if (!latest || !current) return false;
-  // A dev+<sha> label and a release tag sit on different channels and carry no
-  // order, so a node moved to the other channel is not "behind" the master's latest.
-  if (latest.trim().startsWith('dev+') !== current.trim().startsWith('dev+')) return false;
-  if (latest.trim().startsWith('dev+')) {
-    return isBehindWithinChannel('dev', latest, current);
-  }
-  if (parseVersionParts(latest) && parseVersionParts(current)) {
-    return isBehindWithinChannel('stable', latest, current);
-  }
-  return latest.trim().replace(/^v/, '') !== current.trim().replace(/^v/, '');
-}
-
 export function isNodePanelUpdateAvailable(
   latestByChannel: ChannelLatestVersions | undefined,
   current: string | undefined | null,

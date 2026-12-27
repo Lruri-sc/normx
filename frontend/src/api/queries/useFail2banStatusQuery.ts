@@ -18,18 +18,9 @@ const FAIL_OPEN_STATUS: Fail2banStatus = {
 };
 
 async function fetchFail2banStatus(): Promise<Fail2banStatus> {
-  const msg = await HttpUtil.get<Fail2banStatus>('/panel/api/server/fail2banStatus', undefined, {
-    silent: true,
-  });
-  if (!msg?.success || !msg.obj) throw new Error(msg?.msg || 'Failed to fetch fail2ban status');
+  const msg = await HttpUtil.get<Fail2banStatus>('/panel/api/server/fail2banStatus');
+  if (!msg?.success || !msg.obj) throw new Error(msg?.reason || 'Failed to fetch fail2ban status');
   return { ...FAIL_OPEN_STATUS, ...msg.obj };
-}
-
-export function getLimitIpNotice(status: Fail2banStatus, t: (key: string) => string): string {
-  if (status.usable) return '';
-  if (!status.enabled) return t('pages.clients.limitIpDisabled');
-  if (status.windows) return t('pages.clients.limitIpFail2banWindows');
-  return t('pages.clients.limitIpFail2banMissing');
 }
 
 export function useFail2banStatusQuery() {

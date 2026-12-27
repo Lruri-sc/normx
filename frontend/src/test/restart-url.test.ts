@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { panelUrlAfterRestart } from '@/pages/settings/restart-url';
+import { panelUrlAfterRestart } from '@/lib/settings/restart-url';
 
 const plain2053 = { port: 2053, tls: false, nextPort: 2053, nextTls: false };
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildWarpOutbound, mergeWarpRotation } from '@/pages/xray/overrides/WarpModal';
+import type { Outbound } from '@/app/data/exits';
+import { warpInto } from '@/app/data/exit/vendors';
 
 const clientId = btoa(String.fromCharCode(1, 2, 3));
 
@@ -23,7 +24,7 @@ function rotatedConfig(
   };
 }
 
-describe('mergeWarpRotation', () => {
+describe('warpInto', () => {
   it('patches only rotated fields and preserves user customizations', () => {
     const existing = {
       tag: 'warp',
@@ -48,18 +49,10 @@ describe('mergeWarpRotation', () => {
       },
     };
 
-    const merged = mergeWarpRotation(
-      existing,
-      { private_key: 'newSecret' },
-      rotatedConfig({
-        public_key: 'newPub',
-        host: 'engage.cloudflareclient.com:2408',
-        v4: '172.16.0.9',
-      }),
-    );
-
-    expect(merged).not.toBeNull();
-    const settings = (merged as { settings: Record<string, unknown> }).settings;
+    const { settings } = warpInto(existing as unknown as Outbound, {
+      data: { private_key: 'newSecret' },
+      config: rotatedConfig({ v4: '172.16.0.9' }),
+    }) as { settings: Record<string, unknown> };
     expect(settings.secretKey).toBe('newSecret');
     expect(settings.address).toEqual(['172.16.0.9/32', '2606:4700::2/128']);
     expect(settings.reserved).toEqual([1, 2, 3]);
@@ -88,36 +81,37 @@ describe('mergeWarpRotation', () => {
     };
     const snapshot = JSON.parse(JSON.stringify(existing));
 
-    mergeWarpRotation(existing, { private_key: 'newSecret' }, rotatedConfig());
+    warpInto(existing as unknown as Outbound, {
+      data: { private_key: 'newSecret' },
+      config: rotatedConfig(),
+    });
 
     expect(existing).toEqual(snapshot);
   });
 
-  it('returns null when the rotation response has no peer', () => {
-    expect(mergeWarpRotation(undefined, null, { config: { peers: [] } })).toBeNull();
-    expect(mergeWarpRotation(undefined, null, null)).toBeNull();
+  it('refuses an answer that names no server', () => {
+    expect(() => warpInto(undefined, { data: {}, config: { config: { peers: [] } } })).toThrow(
+      'Cloudflare',
+    );
   });
 
-  it('seeds a default warp outbound when none existed yet', () => {
-    const merged = mergeWarpRotation(undefined, { private_key: 'newSecret' }, rotatedConfig());
-    expect(merged).not.toBeNull();
-    expect((merged as Record<string, unknown>).tag).toBe('warp');
-    expect((merged as Record<string, unknown>).protocol).toBe('wireguard');
-    const settings = (merged as { settings: Record<string, unknown> }).settings;
-    expect(settings.secretKey).toBe('newSecret');
-    expect(settings.peers).toEqual([
-      { publicKey: 'newPub', endpoint: 'engage.cloudflareclient.com:2408' },
-    ]);
-  });
-});
-
-describe('buildWarpOutbound', () => {
   // xray-core 26.9.30 ignores wireguard's settings.domainStrategy, so the IPv4-first
   // endpoint lookup #5205 depends on has to travel in sockopt, where the core reads it.
-  it('places the IPv4-first strategy where xray-core reads it', () => {
-    const outbound = buildWarpOutbound({ private_key: 'secret' }, rotatedConfig()) ?? {};
-    expect(outbound.streamSettings).toEqual({ sockopt: { domainStrategy: 'ForceIPv4v6' } });
-    expect(outbound.targetStrategy).toBe('ForceIPv4v6');
-    expect(outbound.settings).not.toHaveProperty('domainStrategy');
+  it('makes a new exit that looks its server up over IPv4 first', () => {
+    const made = warpInto(undefined, {
+      data: { private_key: 'newSecret' },
+      config: rotatedConfig(),
+    }) as Record<string, unknown> & { settings: Record<string, unknown> };
+    expect(made).toMatchObject({
+      tag: 'warp',
+      protocol: 'wireguard',
+      targetStrategy: 'ForceIPv4v6',
+      streamSettings: { sockopt: { domainStrategy: 'ForceIPv4v6' } },
+    });
+    expect(made.settings).not.toHaveProperty('domainStrategy');
+    expect(made.settings).toMatchObject({
+      secretKey: 'newSecret',
+      peers: [{ publicKey: 'newPub', endpoint: 'engage.cloudflareclient.com:2408' }],
+    });
   });
 });

@@ -11,8 +11,6 @@ export const MasqueWarpSchema = z.object({
   publicKey: z.string().default(''),
   address: z.array(z.string()).default([]),
 });
-export type MasqueWarp = z.infer<typeof MasqueWarpSchema>;
-
 // A server reads only `path`; host, user/pass (Basic auth), headers and warp are the
 // client side. Every key is optional so a stored stream round-trips byte-stably.
 export const MasqueStreamSettingsSchema = z.object({
@@ -26,4 +24,3 @@ export const MasqueStreamSettingsSchema = z.object({
   // defaults are filled in here. A JSON subscription hands an inbound's value to clients.
   xmux: z.record(z.string(), z.unknown()).optional(),
 });
-export type MasqueStreamSettings = z.infer<typeof MasqueStreamSettingsSchema>;

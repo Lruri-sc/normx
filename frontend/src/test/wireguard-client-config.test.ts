@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   buildWireguardClientConfig,
   buildWireguardDeviceConfigs,
-} from '@/pages/clients/wireguardConfig';
-import type { ClientRecord, InboundOption } from '@/hooks/useClients';
+} from '@/lib/clients/wireguard-config';
+import type { ClientRecord, InboundOption } from '@/schemas/client';
 
 const client: ClientRecord = {
   email: 'alice',

@@ -46,20 +46,8 @@ export const InboundCoreSchema = z.object({
   streamSettings: StreamSettingsSchema.optional(),
   clientStats: z.string().optional(),
 });
-export type InboundCore = z.infer<typeof InboundCoreSchema>;
-
 // Full Inbound = core fields + the protocol/settings discriminated union.
 // Consumers narrow on `.protocol` to access the matching `.settings`
 // branch with full type safety.
 export const InboundSchema = InboundCoreSchema.and(InboundSettingsSchema);
 export type Inbound = z.infer<typeof InboundSchema>;
-
-// SlimInbound is the list-view projection — same shape minus settings
-// and streamSettings (the list endpoint omits both to keep payload
-// small). Used by InboundsPage list rendering.
-export const SlimInboundSchema = InboundCoreSchema.omit({
-  streamSettings: true,
-}).extend({
-  protocol: z.string(),
-});
-export type SlimInbound = z.infer<typeof SlimInboundSchema>;

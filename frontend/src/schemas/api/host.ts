@@ -1,78 +1,5 @@
 import { z } from 'zod';
 
-import { AlpnSchema, UtlsFingerprintSchema } from '@/schemas/protocols/security/tls';
-
-export const HostSecuritySchema = z.enum(['same', 'tls', 'none', 'reality']);
-export type HostSecurity = z.infer<typeof HostSecuritySchema>;
-
-export const MihomoIpVersionSchema = z.enum(['dual', 'ipv4', 'ipv6', 'ipv4-prefer', 'ipv6-prefer']);
-export const SubTypeSchema = z.enum(['raw', 'json', 'clash']);
-
-const HostTagSchema = z
-  .string()
-  .regex(/^[A-Z0-9_:]+$/, 'pages.hosts.toasts.badTag')
-  .max(36);
-
-export const HostFormSchema = z.object({
-  id: z.number().optional(),
-  inboundId: z.number().int().positive(),
-  sortOrder: z.number().int().default(0),
-  remark: z.string().trim().min(1).max(256),
-  serverDescription: z.string().max(64).default(''),
-  isDisabled: z.boolean().default(false),
-  isHidden: z.boolean().default(false),
-  tags: z.array(HostTagSchema).max(10).default([]),
-
-  address: z.string().default(''),
-  port: z.number().int().min(0).max(65535).default(0),
-
-  security: HostSecuritySchema.default('same'),
-  sni: z.string().default(''),
-  snis: z.array(z.string()).default([]),
-  sniSharedRandom: z.boolean().default(false),
-  hostHeader: z.string().default(''),
-  path: z.string().default(''),
-  alpn: z.array(AlpnSchema).default([]),
-  fingerprint: z.preprocess(
-    (val) => (val === '' ? undefined : val),
-    UtlsFingerprintSchema.optional(),
-  ),
-  cipherSuites: z.string().default(''),
-  overrideSniFromAddress: z.boolean().default(false),
-  keepSniBlank: z.boolean().default(false),
-  pinnedPeerCertSha256: z.array(z.string()).default([]),
-  verifyPeerCertByName: z.preprocess(
-    (v) => (typeof v === 'boolean' ? '' : v),
-    z.string().default(''),
-  ),
-  allowInsecure: z.boolean().default(false),
-  echConfigList: z.string().default(''),
-
-  muxParams: z.string().default(''),
-  sockoptParams: z.string().default(''),
-  finalMask: z.string().default(''),
-  vlessRoute: z
-    .string()
-    .trim()
-    .regex(/^\d{1,5}$/, 'pages.hosts.toasts.badVlessRoute')
-    .refine((v) => Number(v) <= 65535, 'pages.hosts.toasts.badVlessRoute')
-    .or(z.literal(''))
-    .default(''),
-
-  excludeFromSubTypes: z.array(SubTypeSchema).default([]),
-
-  nodeGuids: z.array(z.string()).default([]),
-
-  mihomoIpVersion: z.preprocess(
-    (val) => (val === '' ? undefined : val),
-    MihomoIpVersionSchema.optional(),
-  ),
-  mihomoX25519: z.boolean().default(false),
-  shuffleHost: z.boolean().default(false),
-  randomCount: z.number().int().min(1).max(100).default(1),
-});
-export type HostFormValues = z.infer<typeof HostFormSchema>;
-
 export const HostRecordSchema = z
   .object({
     groupId: z.string(),
@@ -118,9 +45,3 @@ export const HostRecordSchema = z
 export type HostRecord = z.infer<typeof HostRecordSchema>;
 
 export const HostListSchema = z.array(HostRecordSchema);
-
-export const BulkAddHostSchema = HostFormSchema.omit({ inboundId: true, address: true }).extend({
-  inboundIds: z.array(z.number().int().positive()).min(1),
-  hosts: z.array(z.string()).default([]),
-});
-export type BulkAddHostValues = z.infer<typeof BulkAddHostSchema>;

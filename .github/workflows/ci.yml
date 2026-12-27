@@ -1475,8 +1475,7 @@ jobs:
         run: bash deploy/test/installer-panel-port.sh
 
   frontend:
-    # Keep browser dependencies stable across ubuntu-latest image migrations.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -1496,31 +1495,12 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
         working-directory: frontend
-      - name: Test synthetic Inbounds summary probe
-        run: node --test tools/inbounds-summary-bench.test.mjs
-        working-directory: frontend
-      - name: Install Playwright Chromium (Storybook story tests)
-        run: npx playwright install --with-deps chromium
-        working-directory: frontend
       - name: Test
         run: npm test
         working-directory: frontend
       - name: Build
         run: npm run build
         working-directory: frontend
-      - name: Build Storybook
-        run: npm run build-storybook
-        working-directory: frontend
-      - name: Inbound keyboard and accessibility tree
-        working-directory: frontend
-        run: |
-          set -euo pipefail
-          ./node_modules/.bin/vite preview --outDir storybook-static --host 127.0.0.1 --port 6006 > /tmp/inbound-preview.log 2>&1 &
-          preview_pid=$!
-          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
-          # A preview still starting can reset the connection instead of refusing it.
-          curl --retry 30 --retry-all-errors --retry-delay 1 --retry-max-time 45 -fsS http://127.0.0.1:6006/iframe.html > /dev/null
-          node tools/check-inbound-keyboard.mjs http://127.0.0.1:6006
       - name: Audit
         run: npm run audit
         working-directory: frontend

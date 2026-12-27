@@ -1,8 +1,5 @@
 import { z } from 'zod';
 
-export const RuleProtocolSchema = z.enum(['http', 'tls', 'quic', 'bittorrent']);
-export type RuleProtocol = z.infer<typeof RuleProtocolSchema>;
-
 const PortValueSchema = z.union([z.number().int().min(0).max(65535), z.string()]);
 
 // The core reads a list from an array or from one comma separated string.
@@ -16,8 +13,6 @@ export const RuleWebhookSchema = z.looseObject({
   deduplication: z.number().int().min(0).optional(),
   headers: z.record(z.string(), z.string()).optional(),
 });
-export type RuleWebhook = z.infer<typeof RuleWebhookSchema>;
-
 export const RuleObjectSchema = z
   .object({
     type: z.literal('field').default('field'),
@@ -56,8 +51,6 @@ export const BalancerStrategyTypeSchema = z.enum([
   'leastPing',
   'leastLoad',
 ]);
-export type BalancerStrategyType = z.infer<typeof BalancerStrategyTypeSchema>;
-
 // The core lower-cases the name and takes an empty one as random.
 export function normalizeStrategyType(type: unknown): unknown {
   if (type === '') return 'random';
@@ -71,8 +64,6 @@ export const BalancerCostObjectSchema = z.object({
   match: z.string(),
   value: z.number().optional(),
 });
-export type BalancerCostObject = z.infer<typeof BalancerCostObjectSchema>;
-
 export const BalancerStrategySettingsSchema = z.object({
   expected: z.number().int().min(0).optional(),
   maxRTT: z.string().optional(),
@@ -80,14 +71,10 @@ export const BalancerStrategySettingsSchema = z.object({
   baselines: z.array(z.string()).optional(),
   costs: z.array(BalancerCostObjectSchema).optional(),
 });
-export type BalancerStrategySettings = z.infer<typeof BalancerStrategySettingsSchema>;
-
 export const BalancerStrategySchema = z.object({
   type: z.preprocess(normalizeStrategyType, BalancerStrategyTypeSchema.default('random')),
   settings: BalancerStrategySettingsSchema.optional(),
 });
-export type BalancerStrategy = z.infer<typeof BalancerStrategySchema>;
-
 export const BalancerObjectSchema = z.object({
   tag: z.string().trim().min(1),
   selector: CoreStringListSchema.pipe(z.array(z.string()).min(1)),

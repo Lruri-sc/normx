@@ -30,19 +30,6 @@ export * from './ws';
 export * from './xdrive';
 export * from './xhttp';
 
-export const NetworkSchema = z.enum([
-  'tcp',
-  'kcp',
-  'ws',
-  'grpc',
-  'httpupgrade',
-  'xhttp',
-  'hysteria',
-  'xdrive',
-  'masque',
-]);
-export type Network = z.infer<typeof NetworkSchema>;
-
 // Tagged-wrapper DU on `network`. The wire shape uses an asymmetric per-
 // network key (`tcpSettings`, `wsSettings`, ...) rather than a single
 // `settings` object — same pattern Xray ships and the panel's StreamSettings
@@ -92,8 +79,6 @@ export const NetworkSettingsSchema = z.preprocess(
   },
   z.union([TransportNetworkSettingsSchema, z.object({ network: z.never().optional() })]),
 );
-export type NetworkSettings = z.infer<typeof NetworkSettingsSchema>;
-
 // Orthogonal extras that ride alongside the network and security branches.
 // All optional on the wire — legacy toJson() omits any field whose value
 // is empty. The shadow harness treats absent and empty-array as the same
@@ -103,4 +88,3 @@ export const StreamExtrasSchema = z.object({
   finalmask: FinalMaskStreamSettingsSchema.optional(),
   sockopt: SockoptStreamSettingsSchema.optional(),
 });
-export type StreamExtras = z.infer<typeof StreamExtrasSchema>;

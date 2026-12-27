@@ -8,12 +8,6 @@
     "react",
     "jsx-a11y"
   ],
-  "jsPlugins": [
-    "./tools/oxlint/input-number-guard.mjs",
-    "./tools/oxlint/control-label-guard.mjs",
-    "./tools/oxlint/icon-a11y-guard.mjs",
-    "./tools/oxlint/antd-a11y-guard.mjs"
-  ],
   "categories": {
     "correctness": "error"
   },
@@ -50,53 +44,6 @@
     "react-hooks/rules-of-hooks": "error",
     "react-hooks/exhaustive-deps": "error",
     "jsx-a11y/no-autofocus": "off",
-    "input-number/no-synthetic-clear": "off",
-    "jsx-a11y/prefer-tag-over-role": "off",
-    "control-label/has-name": "off",
-    "antd-icon/explicit-a11y": "off",
-    "antd-a11y/spin-content-not-live": "off",
-    "antd-a11y/select-tag-remove": "off"
-  },
-  "overrides": [
-    {
-      "files": [
-        "src/pages/settings/**/*.tsx",
-        "src/pages/xray/**/*.tsx"
-      ],
-      "rules": {
-        "input-number/no-synthetic-clear": "error"
-      }
-    },
-    {
-      "files": [
-        "src/pages/xray/**/*Modal.tsx"
-      ],
-      "rules": {
-        "input-number/no-synthetic-clear": "off"
-      }
-    },
-    {
-      "files": [
-        "src/**/*.tsx"
-      ],
-      "rules": {
-        "control-label/has-name": "error",
-        "antd-icon/explicit-a11y": "error",
-        "antd-a11y/spin-content-not-live": "error",
-        "antd-a11y/select-tag-remove": "error"
-      }
-    },
-    {
-      "files": [
-        "src/**/*.stories.tsx",
-        "src/test/**"
-      ],
-      "rules": {
-        "control-label/has-name": "off",
-        "antd-icon/explicit-a11y": "off",
-        "antd-a11y/spin-content-not-live": "off",
-        "antd-a11y/select-tag-remove": "off"
-      }
-    }
-  ]
+    "jsx-a11y/prefer-tag-over-role": "off"
+  }
 }

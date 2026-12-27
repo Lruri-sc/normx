@@ -33,15 +33,11 @@ import {
   SockoptStreamSettingsSchema,
 } from '@/schemas/protocols/stream/sockopt';
 import { XHttpStreamSettingsSchema } from '@/schemas/protocols/stream/xhttp';
-import { canonicalizeStreamNames } from '@/schemas/protocols/stream/names';
+import { canonicalizeStreamNames, seatStreamBlocks } from '@/schemas/protocols/stream/names';
 import { liftLegacyXDriveService } from '@/schemas/protocols/stream/xdrive';
 
-// Plain-data adapter between the panel's stored inbound row shape and
-// the typed InboundFormValues that Form.useForm<T> carries inside
-// InboundFormModal. No dependency on the legacy Inbound/DBInbound
-// classes — the modal hands the raw row in, takes typed values out, and
-// on submit calls formValuesToWirePayload() to get a payload ready to
-// POST to /panel/api/inbounds/add or /update/:id.
+// Between a stored inbound row and the typed values the pages edit; formValuesToWirePayload()
+// turns those into what /panel/api/inbounds/add and /update/:id take.
 
 export interface RawInboundRow {
   port?: number;
@@ -133,34 +129,6 @@ function coerceShareAddrStrategy(v: unknown): ShareAddrStrategy {
     : 'node';
 }
 
-// Network values that map to a required `${network}Settings` key in
-// NetworkSettingsSchema. Older saved inbounds may be missing the per-
-// network sub-object (the legacy panel sometimes emitted streamSettings
-// without it, and an earlier panel-side prune wrongly stripped empty
-// `tcpSettings: {}` out of the wire payload). Reseat an empty object
-// here so InboundFormSchema.safeParse doesn't blow up at edit time.
-const NETWORK_SETTINGS_KEY: Record<string, string> = {
-  tcp: 'tcpSettings',
-  kcp: 'kcpSettings',
-  ws: 'wsSettings',
-  grpc: 'grpcSettings',
-  httpupgrade: 'httpupgradeSettings',
-  xhttp: 'xhttpSettings',
-  hysteria: 'hysteriaSettings',
-  xdrive: 'xdriveSettings',
-  masque: 'masqueSettings',
-};
-
-function healStreamNetworkKey(stream: Record<string, unknown>): void {
-  canonicalizeStreamNames(stream);
-  const network = typeof stream.network === 'string' ? stream.network : '';
-  const key = NETWORK_SETTINGS_KEY[network];
-  if (!key) return;
-  if (stream[key] == null || typeof stream[key] !== 'object') {
-    stream[key] = {};
-  }
-}
-
 function tlsCerts(stream: Record<string, unknown>): Record<string, unknown>[] {
   const tls = stream.tlsSettings as { certificates?: unknown } | undefined;
   return Array.isArray(tls?.certificates) ? (tls.certificates as Record<string, unknown>[]) : [];
@@ -192,7 +160,8 @@ export function rawInboundToFormValues(row: RawInboundRow): InboundFormValues {
   const streamSettings =
     Object.keys(rawStream).length > 0 ? (rawStream as StreamSettings) : undefined;
   if (streamSettings) {
-    healStreamNetworkKey(streamSettings as unknown as Record<string, unknown>);
+    canonicalizeStreamNames(streamSettings as unknown as Record<string, unknown>);
+    seatStreamBlocks(streamSettings as unknown as Record<string, unknown>);
     liftLegacyXDriveService(streamSettings as unknown as Record<string, unknown>);
     synthesizeTlsCertUseFile(streamSettings as unknown as Record<string, unknown>);
     const streamRecord = streamSettings as unknown as Record<string, unknown>;

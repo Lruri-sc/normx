@@ -9,8 +9,6 @@ export const VlessFallbackSchema = z.object({
   dest: z.union([z.string(), z.number()]).default(''),
   xver: z.number().int().min(0).default(0),
 });
-export type VlessFallback = z.infer<typeof VlessFallbackSchema>;
-
 export const VlessClientSchema = z.object({
   id: z.string().min(1),
   email: z.string().min(1),
@@ -35,8 +33,6 @@ export const VlessClientSchema = z.object({
   created_at: z.number().int().optional(),
   updated_at: z.number().int().optional(),
 });
-export type VlessClient = z.infer<typeof VlessClientSchema>;
-
 export const VlessInboundSettingsSchema = z.object({
   clients: z.array(VlessClientSchema).default([]),
   decryption: z.string().min(1).default('none'),

@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { AmneziawgServerSchema } from '@/schemas/protocols/inbound/amneziawg';
 import { AmneziaWGOutboundSettingsSchema } from '@/schemas/protocols/outbound/amneziawg';
 
-// AntD InputNumber emits null when cleared; a cleared numeric field must
-// refill its schema default instead of failing validation and blocking the save.
+// Rows hold null for a number that was cleared; it must read as the default instead of failing
+// validation and blocking the save.
 describe('AmneziawgServerSchema cleared numeric fields', () => {
-  it('accepts null for every InputNumber-backed field and refills the default', () => {
+  it('accepts null for every number and refills the default', () => {
     const parsed = AmneziawgServerSchema.parse({
       subnetCidr: null,
       jc: null,

@@ -1,0 +1,577 @@
+/* 中等宽度：小节名叠到内容上面 */
+@media (max-width: 860px) {
+  .wrap,
+  .bar > div {
+    padding-inline: var(--s4);
+  }
+  .hero {
+    padding: 56px 0 var(--s4);
+  }
+  h1,
+  .bigname {
+    font-size: var(--t5);
+  }
+  .bigname {
+    height: 48px;
+  }
+  .lede {
+    font-size: var(--t3);
+  }
+  .hero > .btn,
+  .hero > .tabs {
+    margin-top: 0;
+  }
+  .head > div:first-child {
+    grid-column: 1 / -1;
+  }
+  .head > .tabs {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    margin: var(--s2) 0 -12px;
+  }
+  .wave[data-as='line'] {
+    padding-inline-end: var(--s4);
+  }
+  .login {
+    --head: 92px;
+    --up: 238px;
+  }
+  .head > .scale {
+    grid-area: 2 / 5 / auto / -1;
+    align-self: baseline;
+    margin-bottom: -12px;
+  }
+  .scale + .tabs {
+    grid-row: 2;
+    align-self: baseline;
+  }
+  .lanes {
+    gap: var(--s4);
+  }
+  .lanes.only canvas {
+    height: 200px;
+  }
+  /* 时刻留在图的下面，时间范围另起一行 */
+  .lane.last {
+    row-gap: var(--s1);
+    margin-top: -12px;
+  }
+  .lane > .axis {
+    order: -1;
+  }
+  .lane > .tabs {
+    grid-column: 1 / -1;
+  }
+  .vitals > * {
+    grid-column: span 2;
+  }
+  .spec > h2,
+  .spec > div {
+    grid-column: 1 / -1;
+  }
+  .spec > h2 {
+    position: static;
+    margin-bottom: var(--s2);
+  }
+  .cats {
+    grid-column: 1 / span 1;
+  }
+  .prefs > div {
+    grid-column: 2 / -1;
+    padding-inline-start: var(--s5);
+  }
+  /* 名字模板里一个词就很长，半行放不下 */
+  .row.tpl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tpl .in {
+    padding-top: 0;
+    text-align: start;
+  }
+  .tr {
+    grid-template-columns: minmax(0, 13fr) minmax(0, 16fr) minmax(0, 9fr) minmax(0, 11fr);
+    column-gap: var(--s4);
+  }
+  .tr > :is(.nm, .use),
+  .th > :is(:nth-last-child(4), :nth-last-child(3)) {
+    grid-column: auto;
+  }
+  .tools .tabs {
+    grid-column: 1 / -1;
+  }
+  .tools .find {
+    grid-column: 1 / span 3;
+  }
+  .tools > .link {
+    grid-column: 6;
+  }
+  .tools > .does {
+    grid-column: 4 / -1;
+  }
+  .sift .facts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .log.access li {
+    grid-template-columns: 80px 80px 200px minmax(0, 1fr);
+    gap: var(--s3);
+  }
+}
+
+/* 三栏并排又不宽：字小一档，常见的名字才放得进一行 */
+@media (min-width: 701px) and (max-width: 780px) {
+  .nd b {
+    font-size: var(--t2);
+  }
+}
+
+/* 手机：导航到拇指下面，三栏变三段 */
+@media (max-width: 700px) {
+  #app {
+    display: flex;
+    flex-direction: column;
+  }
+  main {
+    flex: 1 0 auto;
+    padding-bottom: calc(120px + var(--dock, 0px));
+  }
+  .bar {
+    order: 2;
+    top: auto;
+    bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  /* 头尾贴住正文的左右边线，中间等距；手指能点到的地方比字宽 */
+  .bar nav {
+    height: 72px;
+    padding-bottom: var(--s2);
+    justify-content: space-between;
+    gap: 0;
+  }
+  .bar a {
+    height: 56px;
+    padding-inline: var(--s2);
+    margin-inline: calc(var(--s2) * -1);
+  }
+  .bar .icon {
+    height: 56px;
+    margin-inline: -12px;
+  }
+  /* 英文字长，外扩少一点，互相不压 */
+  .bar a:lang(en) {
+    padding-inline: var(--s1);
+    margin-inline: calc(var(--s1) * -1);
+  }
+  .roomy {
+    display: none;
+  }
+  .floats {
+    bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hero > div:first-child,
+  .hero > :nth-child(2) {
+    grid-column: 1;
+  }
+  .hero > :nth-child(2) {
+    justify-self: start;
+  }
+  .hero > .btn,
+  .hero > .tabs {
+    margin-top: var(--s3);
+  }
+  /* 手机上这个码是举起来给人扫的，和正文一样宽 */
+  .hero > .code-side {
+    width: 100%;
+    max-width: 400px;
+    margin-top: var(--s4);
+  }
+  .btn {
+    padding: 0 18px;
+  }
+  .acts .btn:has(+ .btn) {
+    margin-inline-end: calc(var(--s3) * -1);
+  }
+  /* 时间范围占满一行，放不下它了 */
+  .head > .scale {
+    display: none;
+  }
+  .head > .tabs {
+    justify-content: space-between;
+    gap: 0 var(--s3);
+  }
+  .wave canvas {
+    height: 160px;
+  }
+  /* 23 排点，一排 7px */
+  .wave[data-as='dots'] canvas {
+    height: 161px;
+  }
+  .lane > :is(:first-child, :last-child) {
+    grid-column: 1 / -1;
+  }
+  .lane canvas {
+    height: 64px;
+    margin-top: var(--s2);
+  }
+  .lanes.only canvas {
+    height: 240px;
+  }
+  .lane.last {
+    margin-top: calc(var(--s3) * -1);
+  }
+  .lane > .tabs {
+    justify-content: space-between;
+    gap: 0;
+  }
+  .gallery {
+    column-gap: var(--s4);
+  }
+  .stat .v {
+    font-size: 32px;
+    line-height: 40px;
+  }
+  .v small {
+    font-size: var(--t2);
+  }
+  .vitals > * {
+    grid-column: span 3;
+  }
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .acts.foot {
+    gap: 0 var(--s4);
+  }
+  .row {
+    grid-template-columns: minmax(0, 1fr) fit-content(60%);
+    gap: 0 var(--s3);
+  }
+  .fill {
+    grid-template-columns: fit-content(62%) minmax(0, 1fr);
+  }
+  .fill:where(:has(> .qty, > input.in)) {
+    grid-template-columns: minmax(0, 1fr) fit-content(72%);
+  }
+  /* 长的值放到名字下面，占满整行 */
+  .row.deep {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .spec > div > .chips:first-child {
+    margin-top: var(--s2);
+  }
+  .deep .in {
+    grid-row: 3;
+    padding-top: 0;
+    text-align: start;
+  }
+  .deep input.in {
+    justify-self: start;
+  }
+  .map .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .map .val {
+    font-size: var(--t1);
+    line-height: 20px;
+    text-align: start;
+  }
+  .map .go {
+    position: relative;
+    padding-inline-end: var(--s5);
+  }
+  .map .go .val::after {
+    position: absolute;
+    inset: calc(50% - 4px) 2px auto auto;
+  }
+  /* 要打字的行，说明落到下一行，值才有地方写 */
+  .fill > span:first-child {
+    display: contents;
+  }
+  .fill small {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-top: -6px;
+  }
+  .row.deep small {
+    margin-top: 0;
+  }
+  .tools {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: var(--s4);
+  }
+  .by {
+    display: block;
+  }
+  /* 放不下就横着滑，一直滑到屏幕边上，不在半路切掉字 */
+  .tools .tabs {
+    flex-wrap: nowrap;
+    gap: 0 var(--s3);
+    margin-inline: calc(var(--s4) * -1);
+    padding-inline: var(--s4);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tools .tab {
+    flex: none;
+  }
+  .tools .find {
+    grid-column: 1;
+  }
+  .tools > .link {
+    grid-column: 3;
+  }
+  .tools > .does {
+    grid-column: 2 / -1;
+  }
+  .sift .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sift dd {
+    white-space: normal;
+  }
+  .th {
+    display: none;
+  }
+  .tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-height: 72px;
+    padding-block: 10px;
+    row-gap: 2px;
+  }
+  .tr > :is(.nm, .use) {
+    grid-column: auto;
+  }
+  .nm {
+    min-height: 24px;
+  }
+  .tr .ends {
+    display: none;
+  }
+  .tr .last {
+    grid-area: 1 / 2;
+  }
+  .tr .use {
+    grid-column: 1 / -1;
+    font-size: var(--t1);
+    color: var(--ink-2);
+  }
+  .flow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s4);
+  }
+  .wires {
+    display: none;
+  }
+  .col ul {
+    min-height: 0;
+  }
+  /* 后面跟着三件事的，名字放不下就让它们换到下一行，名字不拆开 */
+  .row:has(> .does > :nth-child(3)) {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .row:has(> .does > :nth-child(3)) > :first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .rule {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0 var(--s3);
+  }
+  .rule > small {
+    grid-column: 1;
+  }
+  .rule .to {
+    grid-area: 1 / 2;
+    display: block;
+    color: var(--ink-2);
+  }
+  .inside .lead > h2 {
+    display: none;
+  }
+  .call > .row small,
+  .inside-call {
+    padding-inline-start: 0;
+  }
+  .call .path {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  .inside > .wrap > .hero.over,
+  .inside .cats,
+  .outside .prefs > div {
+    display: none;
+  }
+  .inside > .wrap > .hero.under {
+    display: grid;
+  }
+  .cats,
+  .prefs > div {
+    grid-column: 1 / -1;
+    padding-inline-start: 0;
+  }
+  .cats .tab {
+    height: 56px;
+    font-size: var(--t3);
+    font-weight: 400;
+    color: var(--ink);
+  }
+  .mx :is(tbody td, thead th) {
+    width: 84px;
+  }
+  /* 三个以上渠道：事件单独一行，勾在它下面排开 */
+  .mx.many,
+  .mx.many :is(thead, tbody) {
+    display: block;
+  }
+  .mx.many tr {
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  }
+  .mx.many thead td {
+    display: none;
+  }
+  .mx.many tbody th {
+    grid-column: 1 / -1;
+    height: auto;
+    padding-top: var(--s3);
+  }
+  .mx.many :is(tbody td, thead th) {
+    width: auto;
+    text-align: start;
+  }
+  .mx.many .dot {
+    height: 44px;
+    justify-items: start;
+  }
+  .picking .tr {
+    padding-inline-start: 56px;
+  }
+  .picking .nm {
+    padding-inline-start: 0;
+  }
+  .log li,
+  .log.access li {
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 0 var(--s3);
+    font-size: var(--t1);
+  }
+  .log li > :nth-child(n + 3) {
+    grid-column: 2;
+  }
+  .pick {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px var(--s3);
+  }
+  .pick > :is(:first-child, small) {
+    grid-column: auto;
+  }
+  .hit {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .hit .nm {
+    flex-flow: column;
+    align-items: start;
+    gap: 0;
+  }
+  /* 一行放不下时，字在上，按钮在下 */
+  .dock:has(> .ends) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  /* 批量操作有七件，一行放不下，就分两行摆全 */
+  .dock:has(> div) {
+    width: 100%;
+    padding: 14px 20px 6px;
+    flex-direction: column;
+    align-items: start;
+    gap: 0;
+    border-radius: var(--r-l);
+  }
+  .dock > div {
+    flex-wrap: wrap;
+    gap: 0 var(--s4);
+    padding: 0;
+    mask-image: none;
+  }
+  .hit .val {
+    max-width: 160px;
+  }
+  .solo {
+    place-content: start stretch;
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 72px;
+  }
+  .login {
+    --row: 44px;
+    --up: 202px;
+    --zoom: 1.8;
+  }
+  .login .lede.bad {
+    font-size: var(--t2);
+  }
+  .login .wave canvas {
+    max-height: 160px;
+  }
+  .login form {
+    font-size: 24px;
+  }
+}
+
+/* 最小的手机（320 宽）：标签缩一号，四个栏目才摆得下 */
+@media (max-width: 380px) {
+  /* 选项的字太长就在药丸里换行 */
+  button.chip {
+    height: auto;
+    min-height: 44px;
+    max-width: 100%;
+    padding-block: 9px;
+    white-space: normal;
+  }
+  .bar a:lang(en) {
+    font-size: var(--t1);
+  }
+}
+@media (max-width: 340px) {
+  .mx.many thead .link {
+    font-size: var(--t1);
+  }
+  .facts .word::after {
+    inset-inline: 0;
+  }
+}
+
+/* 打印：只留内容 */
+@media print {
+  .bar,
+  .floats,
+  .acts {
+    display: none;
+  }
+  main {
+    padding-bottom: 0;
+  }
+}
+
+/* 换页：只有列表里的名字长成大标题。页面本身不参与，换过去马上能点 */
+:root {
+  view-transition-name: none;
+}
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(title) {
+  animation-duration: 0.32s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

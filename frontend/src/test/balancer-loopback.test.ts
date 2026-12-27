@@ -1,19 +1,18 @@
 import { describe, it, expect } from 'vitest';
 
-import type { XraySettingsValue } from '@/hooks/useXraySetting';
+import type { XraySettingsValue } from '@/api/xray-config';
 import {
   isBalancerLoopbackTag,
   loopbackTagFor,
   balancerTagFromLoopback,
   resolveLoopbackFallback,
   ensureBalancerLoopback,
-  ensureMissingBalancerLoopbacks,
   removeBalancerLoopback,
   removeBalancerLoopbackIfOrphaned,
   propagateBalancerTagRename,
   detectBalancerCycles,
   cleanupOrphanedBalancerLoopbacks,
-} from '@/pages/xray/balancers/balancer-loopback';
+} from '@/lib/xray/balancer-loopback';
 
 interface OutboundEntry {
   tag?: string;
@@ -123,26 +122,6 @@ describe('ensureBalancerLoopback dedup', () => {
     expect(matchingRules).toHaveLength(1);
     expect(matchingRules[0].balancerTag).toBe('bal1');
   });
-
-  it('does not duplicate a loopback shared by multiple balancers', () => {
-    const settings = makeSettings({
-      outbounds: [],
-      rules: [],
-      balancers: [
-        { tag: 'A', selector: [], fallbackTag: '_bl_shared' },
-        { tag: 'B', selector: [], fallbackTag: '_bl_shared' },
-      ],
-    });
-
-    ensureMissingBalancerLoopbacks(settings);
-
-    expect(loopbackOutbounds(settings)).toHaveLength(1);
-    expect(
-      ruleEntries(settings).filter(
-        (r) => Array.isArray(r.inboundTag) && r.inboundTag.includes('_bl_shared'),
-      ),
-    ).toHaveLength(1);
-  });
 });
 
 describe('ensureBalancerLoopback rule ordering', () => {
@@ -201,23 +180,6 @@ describe('ensureBalancerLoopback rule ordering', () => {
     const generalIdx = generalRuleIndex(settings);
     expect(lbIdx).toBeLessThan(generalIdx);
     expect(lbIdx).toBeGreaterThan(0);
-  });
-
-  it('ensureMissingBalancerLoopbacks repositions every mis-ordered loopback rule', () => {
-    const settings = makeSettings({
-      rules: [
-        { type: 'field', domain: ['example.com'], balancerTag: 'B1' },
-        { type: 'field', inboundTag: ['_bl_B2'], balancerTag: 'B2' },
-      ],
-      balancers: [
-        { tag: 'B1', selector: [], fallbackTag: '_bl_B2' },
-        { tag: 'B2', selector: [] },
-      ],
-    });
-
-    ensureMissingBalancerLoopbacks(settings);
-
-    expect(loopbackRuleIndex(settings, '_bl_B2')).toBeLessThan(generalRuleIndex(settings));
   });
 
   it('keeps the loopback rule ahead of the general rule after a second ensureBalancerLoopback call', () => {

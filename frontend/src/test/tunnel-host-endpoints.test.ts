@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ClientRecord, InboundOption } from '@/hooks/useClients';
+import type { ClientRecord, InboundOption } from '@/schemas/client';
 import { withHostEndpoints } from '@/lib/hosts/host-link';
 import { formatTunnelConfigMeta } from '@/lib/inbounds/label';
 import { genAmneziaWGPeerConfigs, genWireguardPeerConfigs } from '@/lib/xray/inbound-link';
-import { buildAmneziaWGClientConfig } from '@/pages/clients/amneziawgConfig';
-import { buildTuicClientConfig } from '@/pages/clients/tuicConfig';
-import { tunnelConfigEndpoints } from '@/pages/clients/tunnelEndpoints';
-import { buildWireguardClientConfig } from '@/pages/clients/wireguardConfig';
+import { buildAmneziaWGClientConfig } from '@/lib/clients/amneziawg-config';
+import { buildTuicClientConfig } from '@/lib/clients/tuic-config';
+import { tunnelConfigEndpoints } from '@/lib/clients/tunnel-endpoints';
+import { buildWireguardClientConfig } from '@/lib/clients/wireguard-config';
 import { InboundSchema, type Inbound } from '@/schemas/api/inbound';
 import type { HostRecord } from '@/schemas/api/host';
 

@@ -6,11 +6,11 @@ import {
   genWireguardConfig,
   wireguardConfigFromLink,
 } from '@/lib/xray/inbound-link';
-import { buildAmneziaWGClientConfig } from '@/pages/clients/amneziawgConfig';
-import { buildWireguardClientConfig } from '@/pages/clients/wireguardConfig';
+import { buildAmneziaWGClientConfig } from '@/lib/clients/amneziawg-config';
+import { buildWireguardClientConfig } from '@/lib/clients/wireguard-config';
 import type { AmneziawgInboundSettings } from '@/schemas/protocols/inbound/amneziawg';
 import type { WireguardInboundSettings } from '@/schemas/protocols/inbound/wireguard';
-import type { ClientRecord, InboundOption } from '@/hooks/useClients';
+import type { ClientRecord, InboundOption } from '@/schemas/client';
 
 // A value carrying a line break adds a line such as a root PostUp to the .conf;
 // node sync, an import or an external subscription can each supply one.

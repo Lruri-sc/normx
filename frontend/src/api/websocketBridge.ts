@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { isLegacyInboundQuery } from './inboundInvalidation';
 import { getSharedWebSocketClient } from '@/api/websocket';
 import { keys } from '@/api/queryKeys';
 import { isRecentLocalInvalidate } from '@/api/invalidationTracker';
@@ -25,10 +24,7 @@ export function useWebSocketBridge() {
         invalidateTimer = undefined;
         if (!isRecentLocalInvalidate()) {
           for (const type of pendingInvalidations) {
-            queryClient.invalidateQueries({
-              queryKey: keys[type].root(),
-              predicate: type === 'inbounds' ? isLegacyInboundQuery : undefined,
-            });
+            queryClient.invalidateQueries({ queryKey: keys[type].root() });
           }
         }
         pendingInvalidations.clear();
@@ -40,11 +36,6 @@ export function useWebSocketBridge() {
       queryClient.setQueryData(keys.xray.outboundsTraffic(), payload);
     };
 
-    const onNodes: Handler = (payload) => {
-      if (!Array.isArray(payload)) return;
-      queryClient.setQueryData(keys.nodes.list(), payload);
-    };
-
     const onInbounds: Handler = (payload) => {
       if (!Array.isArray(payload)) return;
       queryClient.setQueryData(keys.inbounds.slim(), payload);
@@ -52,14 +43,12 @@ export function useWebSocketBridge() {
 
     client.on('invalidate', onInvalidate);
     client.on('outbounds', onOutbounds);
-    client.on('nodes', onNodes);
     client.on('inbounds', onInbounds);
     client.connect();
 
     return () => {
       client.off('invalidate', onInvalidate);
       client.off('outbounds', onOutbounds);
-      client.off('nodes', onNodes);
       client.off('inbounds', onInbounds);
       clearTimeout(invalidateTimer);
     };

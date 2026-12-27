@@ -8,8 +8,6 @@ export const MtprotoDomainFrontingSchema = z.object({
   port: z.number().int().min(0).max(65535).optional(),
   proxyProtocol: z.boolean().optional(),
 });
-export type MtprotoDomainFronting = z.infer<typeof MtprotoDomainFrontingSchema>;
-
 // An MTProto (Telegram) inbound client (multi-client model). Each client is one
 // named FakeTLS secret the mtg-multi sidecar serves through its [secrets]
 // section; `secret` is the ee-prefixed FakeTLS secret whose trailing domain the
@@ -19,7 +17,7 @@ export const MtprotoClientSchema = z.object({
   secret: z.string().default(''),
   adTag: z
     .string()
-    .regex(/^[0-9a-fA-F]{32}$/, 'pages.inbounds.form.mtgAdTagInvalid')
+    .regex(/^[0-9a-fA-F]{32}$/, 'mtgAdTagInvalid')
     .or(z.literal(''))
     .optional(),
   email: z.string().min(1),
@@ -37,8 +35,6 @@ export const MtprotoClientSchema = z.object({
   created_at: z.number().int().optional(),
   updated_at: z.number().int().optional(),
 });
-export type MtprotoClient = z.infer<typeof MtprotoClientSchema>;
-
 // MTProto (Telegram) inbound. Served by an mtg-multi sidecar process, not Xray,
 // so it has no stream settings. Each client carries its own FakeTLS secret and
 // is served on the shared inbound port. The remaining fields map to optional mtg

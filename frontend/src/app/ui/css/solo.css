@@ -1,0 +1,75 @@
+/* 用户看到的网页 */
+.solo {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: var(--s6) var(--s4);
+  display: grid;
+  place-content: center;
+  grid-template-columns: minmax(0, 400px);
+}
+.solo h1 {
+  font-size: var(--t5);
+}
+.solo .lede,
+.say {
+  margin-top: var(--s2);
+  font-size: var(--t3);
+  color: var(--ink-2);
+}
+.code6 {
+  position: relative;
+  margin-top: var(--s4);
+  max-width: 400px;
+  display: flex;
+  gap: var(--s2);
+  cursor: text;
+}
+.code6 > span {
+  flex: 1;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r);
+  background: var(--surface);
+  font-size: var(--t4);
+}
+.code6 > .on {
+  outline: 1.5px solid var(--ink);
+}
+.code6.off > span {
+  outline: 1.5px solid var(--bad);
+}
+.code6 + .note {
+  margin-top: var(--s4);
+}
+.steps {
+  margin: var(--s5) 0;
+  display: grid;
+  gap: var(--s5);
+}
+.guest .facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.guest > .note {
+  overflow-wrap: anywhere;
+}
+.guest > .note:first-child {
+  margin-bottom: var(--s2);
+  font-size: var(--t2);
+}
+/* 用户网页没有底部导航，提示条落回底边 */
+body:has(.solo) .floats {
+  bottom: var(--s4);
+}
+.guest .qr {
+  max-width: 280px;
+}
+.steps .btn {
+  width: 100%;
+}
+.steps h2 {
+  margin-bottom: var(--s3);
+}
+.steps .acts {
+  margin-top: var(--s2);
+}

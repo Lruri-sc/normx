@@ -3,7 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { useOutboundTagGroups, useOutboundTags } from '@/api/queries/useOutboundTags';
+import { useOutboundTags } from '@/api/queries/useOutboundTags';
 import { makeTestQueryClient } from '@/test/test-utils';
 import { HttpUtil, Msg } from '@/utils';
 
@@ -35,7 +35,7 @@ function wrapperFor() {
   );
 }
 
-describe('outbound tag pickers', () => {
+describe('useOutboundTags', () => {
   it('excludes a block outbound whose id is spelled differently', async () => {
     mockConfig();
 
@@ -45,17 +45,6 @@ describe('outbound tag pickers', () => {
 
     await waitFor(() => expect(result.current.data).toBeDefined());
     expect(result.current.data).toEqual(['direct', 'warp']);
-  });
-
-  it('keeps the same tag in the grouped picker out of its outbound list', async () => {
-    mockConfig();
-
-    const { result } = renderHook(() => useOutboundTagGroups({ excludeBlackhole: true }), {
-      wrapper: wrapperFor(),
-    });
-
-    await waitFor(() => expect(result.current.data).toBeDefined());
-    expect(result.current.data?.outbounds).toEqual(['direct', 'warp']);
   });
 
   it('offers every tag when the caller does not exclude blocks', async () => {
@@ -82,12 +71,8 @@ describe('outbound tag pickers', () => {
     });
     const wrapper = wrapperFor();
     const flat = renderHook(() => useOutboundTags(), { wrapper });
-    const grouped = renderHook(() => useOutboundTagGroups(), { wrapper });
 
     await waitFor(() => expect(flat.result.current.data).toEqual(['direct', 'live']));
-    await waitFor(() =>
-      expect(grouped.result.current.data).toEqual({ outbounds: ['direct'], balancers: ['live'] }),
-    );
   });
 
   it('lets a balancer decide for a tag it shares with an outbound', async () => {
@@ -107,12 +92,8 @@ describe('outbound tag pickers', () => {
     });
     const wrapper = wrapperFor();
     const flat = renderHook(() => useOutboundTags(), { wrapper });
-    const grouped = renderHook(() => useOutboundTagGroups(), { wrapper });
 
     await waitFor(() => expect(flat.result.current.data).toEqual(['exit', 'live']));
-    await waitFor(() =>
-      expect(grouped.result.current.data).toEqual({ outbounds: ['exit'], balancers: ['live'] }),
-    );
   });
 
   it('offers no subscription outbound that dials through a disabled one', async () => {
@@ -133,11 +114,7 @@ describe('outbound tag pickers', () => {
     );
     const wrapper = wrapperFor();
     const flat = renderHook(() => useOutboundTags(), { wrapper });
-    const grouped = renderHook(() => useOutboundTagGroups(), { wrapper });
 
     await waitFor(() => expect(flat.result.current.data).toEqual(['direct', 'sub-2']));
-    await waitFor(() =>
-      expect(grouped.result.current.data?.outbounds).toEqual(['direct', 'sub-2']),
-    );
   });
 });

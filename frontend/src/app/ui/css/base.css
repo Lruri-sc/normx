@@ -1,0 +1,194 @@
+/* 配色：每套只给原始值，来自各品牌 DESIGN.md */
+:root {
+  --canvas: #ffffff;
+  --surface: #f5f5f7;
+  --raised: #ffffff;
+  --ink: #1d1d1f;
+  --action: #0066cc;
+  --fill: #0066cc;
+  --fill-hover: #0071e3;
+  --on-fill: #ffffff;
+  --warn: #c04a00;
+  --bad: #d70015;
+}
+[data-mode='dark'] {
+  --canvas: #000000;
+  --surface: #1d1d1f;
+  --raised: #1d1d1f;
+  --ink: #f5f5f7;
+  --action: #2997ff;
+  --fill: #0071e3;
+  --fill-hover: #0066cc;
+  --warn: #ff9a3d;
+  --bad: #ff6961;
+}
+
+/* 语义与刻度：全站尺寸的唯一来源 */
+:root,
+[data-mode] {
+  --ink-2: color-mix(in srgb, var(--ink) 66%, var(--canvas));
+  --line: color-mix(in srgb, var(--ink) 14%, transparent);
+  --wash: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+:root {
+  --t1: 14px;
+  --t2: 17px;
+  --t3: 21px;
+  --t4: 28px;
+  --t5: 40px;
+  --t6: 56px;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 16px;
+  --s4: 24px;
+  --s5: 40px;
+  --s6: 64px;
+  --r: 8px;
+  --r-l: 18px;
+  --pill: 9999px;
+  --shadow: 0 8px 40px rgba(0, 0, 0, 0.16);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+* {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  scrollbar-width: thin;
+}
+[data-mode] {
+  scrollbar-color: color-mix(in srgb, var(--ink) 28%, transparent) transparent;
+}
+html {
+  color-scheme: light;
+  background: var(--canvas);
+  /* Short and long pages keep the same width, so nothing shifts between them. */
+  scrollbar-gutter: stable;
+  -webkit-text-size-adjust: 100%;
+}
+[data-mode='dark'] {
+  color-scheme: dark;
+}
+body {
+  color: var(--ink);
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Segoe UI',
+    'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+  font-size: var(--t2);
+  line-height: 1.47;
+  -webkit-font-smoothing: antialiased;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  border: 0;
+  padding: 0;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+ul,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+i {
+  font-style: normal;
+}
+svg,
+canvas {
+  display: block;
+}
+[hidden] {
+  display: none !important;
+}
+:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 3px;
+  border-radius: var(--r);
+}
+h1:focus {
+  outline: none;
+}
+::-webkit-search-cancel-button {
+  display: none;
+}
+::placeholder {
+  color: var(--ink-2);
+  opacity: 1;
+  overflow: visible;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.dim {
+  color: var(--ink-2);
+}
+.warn {
+  color: var(--warn);
+}
+.bad {
+  color: var(--bad);
+}
+.note {
+  font-size: var(--t1);
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.note.bad {
+  color: var(--bad);
+}
+.void {
+  padding: var(--s5) 0;
+  color: var(--ink-2);
+}
+
+/* 整页滚动，导航贴在页面自己身上 */
+#app {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+main {
+  padding-bottom: 160px;
+}
+
+/* 六列网格：全站的左右边都落在它上面 */
+.wrap,
+.bar > div {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding-inline: var(--s5);
+}
+.hero,
+.head,
+.lane,
+.vitals,
+.spec,
+.prefs,
+.tools,
+.tr {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  column-gap: var(--s5);
+}

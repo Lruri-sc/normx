@@ -22,21 +22,10 @@ const STREAM_PROTOCOLS = [
 // The core dials an upstream HTTP or SOCKS proxy through the outbound's stream, TLS included.
 // Outbound only: what an inbound of these protocols may have is decided by the lists above.
 const PROXY_OUTBOUND_PROTOCOLS = ['http', 'socks'];
-const VISION_FLOW = 'xtls-rprx-vision';
-const SS_2022_PREFIX = '2022';
-
 export interface CapabilityProtocolSlice {
   protocol: string;
   settings?: { encryption?: string; decryption?: string; network?: string };
   streamSettings?: { network?: string; security?: string };
-}
-
-export interface CapabilityVlessSlice extends CapabilityProtocolSlice {
-  settings?: { encryption?: string; decryption?: string; clients?: { flow?: string }[] };
-}
-
-export interface CapabilityShadowsocksSlice extends CapabilityProtocolSlice {
-  settings?: { encryption?: string; method?: string };
 }
 
 export function canEnableTls(values: CapabilityProtocolSlice): boolean {
@@ -144,18 +133,4 @@ export function canEnableSniffing(values: { protocol: string }): boolean {
   return (
     values.protocol !== 'mtproto' && values.protocol !== 'amneziawg' && values.protocol !== 'tuic'
   );
-}
-
-// Vision seed applies only when XTLS Vision (TCP/TLS) flow is selected
-// AND at least one VLESS client uses the vision flow. Excludes UDP variant.
-export function canEnableVisionSeed(values: CapabilityVlessSlice): boolean {
-  if (!canEnableTlsFlow(values)) return false;
-  const clients = values.settings?.clients;
-  if (!Array.isArray(clients)) return false;
-  return clients.some((c) => c?.flow === VISION_FLOW);
-}
-
-export function isSS2022(values: CapabilityShadowsocksSlice): boolean {
-  const method = values.protocol === 'shadowsocks' ? (values.settings?.method ?? '') : '';
-  return method.substring(0, 4) === SS_2022_PREFIX;
 }

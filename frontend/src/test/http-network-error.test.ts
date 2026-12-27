@@ -1,44 +1,18 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { delay, http, HttpResponse } from 'msw';
-import i18next from 'i18next';
 
-import { setupHttp } from '@/api/http-init';
+import { setupHttp, UNREACHED } from '@/api/http-init';
 import { HttpUtil } from '@/utils';
-import enUS from '../../../internal/web/translation/en-US.json';
 
 import { CSRF_TOKEN } from './msw/handlers';
 import { server } from './msw/server';
 
-const toast = vi.hoisted(() => ({
-  success: vi.fn(),
-  error: vi.fn(),
-  warning: vi.fn(),
-  info: vi.fn(),
-  loading: vi.fn(),
-}));
-
-vi.mock('@/utils/messageBus', () => ({
-  getMessage: () => toast,
-}));
-
 const ORIGIN = 'http://localhost';
-const NO_RESPONSE = enUS.panelNoResponse;
 
 // fetch rejects with a browser-specific TypeError ("Failed to fetch", "Load failed", ...)
-// when the panel does not answer; the panel shows its own message instead.
+// when the panel does not answer; the pages need one they can put into words.
 describe('HttpUtil when the panel does not answer', () => {
-  beforeAll(async () => {
-    if (!i18next.isInitialized) {
-      await i18next.init({
-        lng: 'en-US',
-        resources: { 'en-US': { translation: enUS } },
-      });
-    }
-  });
-
   beforeEach(() => {
-    vi.clearAllMocks();
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.stubGlobal('document', { querySelector: () => null });
     window.X_UI_BASE_PATH = ORIGIN;
     setupHttp();
@@ -61,9 +35,8 @@ describe('HttpUtil when the panel does not answer', () => {
     const post = await HttpUtil.post('/panel/api/test', { a: 1 });
     const get = await HttpUtil.get('/panel/api/test');
 
-    expect(post).toMatchObject({ success: false, msg: NO_RESPONSE });
-    expect(get).toMatchObject({ success: false, msg: NO_RESPONSE });
-    expect(toast.error).toHaveBeenCalledWith(NO_RESPONSE);
+    expect(post).toMatchObject({ success: false, msg: UNREACHED });
+    expect(get).toMatchObject({ success: false, msg: UNREACHED });
   });
 
   it('reports a request that timed out the same way', async () => {
@@ -74,9 +47,9 @@ describe('HttpUtil when the panel does not answer', () => {
       }),
     );
 
-    const msg = await HttpUtil.post('/panel/api/test', undefined, { timeout: 20, silent: true });
+    const msg = await HttpUtil.post('/panel/api/test', undefined, { timeout: 20 });
 
-    expect(msg).toMatchObject({ success: false, msg: NO_RESPONSE });
+    expect(msg).toMatchObject({ success: false, msg: UNREACHED });
   });
 
   // MSW cannot cut a body short without tripping undici, so fetch hands back the broken body.
@@ -95,9 +68,9 @@ describe('HttpUtil when the panel does not answer', () => {
       vi.fn(async () => new Response(body, { headers: { 'Content-Type': 'application/json' } })),
     );
 
-    const msg = await HttpUtil.get('/panel/api/test', undefined, { silent: true });
+    const msg = await HttpUtil.get('/panel/api/test', undefined);
 
-    expect(msg).toMatchObject({ success: false, msg: NO_RESPONSE });
+    expect(msg).toMatchObject({ success: false, msg: UNREACHED });
   });
 
   it('recognises the timeout without AbortSignal.any too', async () => {
@@ -116,10 +89,9 @@ describe('HttpUtil when the panel does not answer', () => {
     const msg = await HttpUtil.post('/panel/api/test', undefined, {
       timeout: 20,
       signal: new AbortController().signal,
-      silent: true,
     });
 
-    expect(msg).toMatchObject({ success: false, msg: NO_RESPONSE });
+    expect(msg).toMatchObject({ success: false, msg: UNREACHED });
   });
 
   it('does not report a request its caller aborted as an unanswered one', async () => {
@@ -133,12 +105,11 @@ describe('HttpUtil when the panel does not answer', () => {
 
     const pending = HttpUtil.post('/panel/api/test', undefined, {
       signal: request.signal,
-      silent: true,
     });
     request.abort();
     const msg = await pending;
 
     expect(msg.success).toBe(false);
-    expect(msg.msg).not.toBe(NO_RESPONSE);
+    expect(msg.msg).not.toBe(UNREACHED);
   });
 });

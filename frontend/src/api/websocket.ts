@@ -76,12 +76,6 @@ export class WebSocketClient {
     if (set.size === 0) this.listeners.delete(event);
   }
 
-  send(data: unknown): void {
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify(data));
-    }
-  }
-
   #openSocket(): void {
     const url = this.#buildUrl();
     let socket: WebSocket;

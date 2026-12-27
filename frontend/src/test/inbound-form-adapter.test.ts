@@ -6,7 +6,6 @@ import {
   formValuesToWirePayload,
   type RawInboundRow,
 } from '@/lib/xray/inbound-form-adapter';
-import { DBInbound, type DBInboundInit } from '@/models/dbinbound';
 import { InboundDbFieldsSchema, InboundFormSchema } from '@/schemas/forms/inbound-form';
 import { normalizeXhttpForWire } from '@/lib/xray/stream-wire-normalize';
 import { SockoptStreamSettingsSchema } from '@/schemas/protocols/stream/sockopt';
@@ -149,12 +148,8 @@ describe('rawInboundToFormValues', () => {
   });
 });
 
-// Regression: wireguard (UDP-only) and tunnel (dokodemo-door) have no
-// user-selectable transport, so the modal submits streamSettings WITHOUT a
-// `network` key — just `security`, plus `sockopt` for tunnel's TProxy. The
-// network schema must accept that transportless shape; before the transportless
-// union branch landed it failed with "Invalid discriminator value. Expected
-// 'tcp' | ..." and blocked every wireguard/tunnel save.
+// wireguard and tunnel have no transport to choose, so their streamSettings carry no `network`;
+// a schema that insists on one ("Invalid discriminator value") blocks every save of them.
 describe('transportless streamSettings (wireguard / tunnel)', () => {
   it('accepts wireguard with a network-less streamSettings', () => {
     const result = InboundFormSchema.safeParse({
@@ -435,9 +430,8 @@ describe('excludeFromSub', () => {
     expect(rawInboundToFormValues(vlessRow).excludeFromSub).toBe(false);
   });
 
-  it('excludeFromSub survives raw → DBInbound → values → payload (the edit round-trip)', () => {
-    const db = new DBInbound({ ...vlessRow, excludeFromSub: true } as unknown as DBInboundInit);
-    const values = rawInboundToFormValues(db as unknown as RawInboundRow);
+  it('excludeFromSub survives raw → values → payload (the edit round-trip)', () => {
+    const values = rawInboundToFormValues({ ...vlessRow, excludeFromSub: true });
     const payload = formValuesToWirePayload(values);
     expect(payload.excludeFromSub).toBe(true);
   });
@@ -449,9 +443,8 @@ describe('disableFlow', () => {
     expect(rawInboundToFormValues(vlessRow).disableFlow).toBe(false);
   });
 
-  it('disableFlow survives raw → DBInbound → values → payload (the edit round-trip)', () => {
-    const db = new DBInbound({ ...vlessRow, disableFlow: true } as unknown as DBInboundInit);
-    const values = rawInboundToFormValues(db as unknown as RawInboundRow);
+  it('disableFlow survives raw → values → payload (the edit round-trip)', () => {
+    const values = rawInboundToFormValues({ ...vlessRow, disableFlow: true });
     const payload = formValuesToWirePayload(values);
     expect(payload.disableFlow).toBe(true);
   });

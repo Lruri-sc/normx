@@ -9,10 +9,8 @@ export function useNetworkInterfaces(enabled: boolean) {
     enabled,
     queryKey: keys.server.networkInterfaces(),
     queryFn: async () => {
-      const msg = await HttpUtil.get('/panel/api/server/networkInterfaces', undefined, {
-        silent: true,
-      });
-      if (!msg?.success) throw new Error(msg?.msg || 'Failed to load network interfaces');
+      const msg = await HttpUtil.get('/panel/api/server/networkInterfaces');
+      if (!msg?.success) throw new Error(msg?.reason || 'Failed to load network interfaces');
       return NetworkInterfacesResponseSchema.parse(msg.obj);
     },
     staleTime: 10_000,

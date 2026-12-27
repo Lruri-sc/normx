@@ -3,8 +3,7 @@ import { z } from 'zod';
 
 import { HttpUtil, Msg } from '@/utils';
 import { parseMsg } from '@/utils/zodValidate';
-import { ClientPageResponseSchema } from '@/schemas/client';
-import { fetchXrayConfig } from '@/hooks/useXraySetting';
+import { fetchXrayConfig } from '@/api/xray-config';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -28,21 +27,6 @@ describe('parseMsg', () => {
     expect(
       parseMsg(new Msg(true, '', null), z.object({ id: z.number() }), 'test/value').obj,
     ).toBeNull();
-  });
-
-  it('rejects malformed paged-client payloads', () => {
-    const payload = { items: [], total: 'one', filtered: 1, page: 1, pageSize: 20 };
-    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-
-    expect(() =>
-      parseMsg(new Msg(true, '', payload), ClientPageResponseSchema, 'clients/list/paged', {
-        strict: true,
-      }),
-    ).toThrow('clients/list/paged response failed validation');
-    expect(warning).toHaveBeenCalledWith(
-      '[zod] clients/list/paged response failed validation',
-      expect.arrayContaining([expect.objectContaining({ code: 'invalid_type', path: ['total'] })]),
-    );
   });
 });
 

@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 
 import { genAmneziaWGConfig } from '@/lib/xray/inbound-link';
-import { buildAmneziaWGClientConfig } from '@/pages/clients/amneziawgConfig';
+import { buildAmneziaWGClientConfig } from '@/lib/clients/amneziawg-config';
 import type { AmneziawgInboundSettings } from '@/schemas/protocols/inbound/amneziawg';
-import type { ClientRecord, InboundOption } from '@/hooks/useClients';
+import type { ClientRecord, InboundOption } from '@/schemas/client';
 
 // wg-quick(8)'s own peer order. The panel emits an AmneziaWG .conf from three
 // independent places (this file's two, plus amneziaWGConfigText in Go), and a

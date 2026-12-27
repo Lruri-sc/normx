@@ -27,8 +27,8 @@ const RawHostListSchema = z
   .transform((v) => v ?? []);
 
 async function fetchRawHosts(): Promise<RawHost[]> {
-  const msg = await HttpUtil.get('/panel/api/hosts/raw', undefined, { silent: true });
-  if (!msg?.success) throw new Error(msg?.msg || 'Failed to fetch hosts');
+  const msg = await HttpUtil.get('/panel/api/hosts/raw');
+  if (!msg?.success) throw new Error(msg?.reason || 'Failed to fetch hosts');
   const validated = parseMsg(msg, RawHostListSchema, 'hosts/raw');
   return Array.isArray(validated.obj) ? validated.obj : [];
 }

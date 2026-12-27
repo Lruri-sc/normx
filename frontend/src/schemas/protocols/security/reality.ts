@@ -14,8 +14,6 @@ export const RealityClientSettingsSchema = z.object({
   spiderX: z.string().default('/'),
   mldsa65Verify: z.string().default(''),
 });
-export type RealityClientSettings = z.infer<typeof RealityClientSettingsSchema>;
-
 // REALITY fallback rate-limit (xray-core reality.LimitFallback): throttles the
 // fallback stream after `afterBytes`, then caps it at `bytesPerSec` with an
 // optional `burstBytesPerSec`. Optional so existing inbounds round-trip
@@ -25,8 +23,6 @@ export const RealityLimitFallbackSchema = z.object({
   bytesPerSec: z.number().int().min(0).default(0),
   burstBytesPerSec: z.number().int().min(0).default(0),
 });
-export type RealityLimitFallback = z.infer<typeof RealityLimitFallbackSchema>;
-
 // Reads `dest`, a bare port and `maxTimeDiff` as the core does, so a config from another tool keeps
 // its target and clock check; "unsafe" becomes chrome because REALITY cannot run without uTLS.
 export function canonicalRealityValues(value: unknown): unknown {
@@ -73,4 +69,3 @@ export const RealityStreamSettingsSchema = z.preprocess(
     }),
   }),
 );
-export type RealityStreamSettings = z.infer<typeof RealityStreamSettingsSchema>;

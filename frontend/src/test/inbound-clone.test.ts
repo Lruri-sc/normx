@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type AwgObfuscation, generateAwgObfuscation } from '@/lib/xray/amneziawg-obfuscation';
 import { buildClonePayload, pickClonePort } from '@/lib/xray/inbound-clone';
-import { DBInbound } from '@/models/dbinbound';
+import type { DbInboundLike } from '@/lib/xray/inbound-from-db';
 import { AmneziawgInboundSettingsSchema } from '@/schemas/protocols/inbound/amneziawg';
 import { HttpInboundSettingsSchema } from '@/schemas/protocols/inbound/http';
 import { MixedInboundSettingsSchema } from '@/schemas/protocols/inbound/mixed';
@@ -52,9 +52,18 @@ function generateOnce(overrides: Partial<AwgObfuscation> = {}) {
   vi.mocked(generateAwgObfuscation).mockReturnValueOnce({ ...GENERATED, ...overrides });
 }
 
+const row = (own: Partial<DbInboundLike> & { nodeId?: number }): DbInboundLike => ({
+  port: 0,
+  listen: '',
+  protocol: '',
+  settings: '',
+  streamSettings: '',
+  sniffing: '',
+  ...own,
+});
+
 function sourceInbound() {
-  return new DBInbound({
-    id: 7,
+  return row({
     port: 443,
     listen: '0.0.0.0',
     protocol: 'vless',
@@ -125,8 +134,7 @@ function inboundOf(
   settings: Record<string, unknown>,
   streamSettings: Record<string, unknown> = {},
 ) {
-  return new DBInbound({
-    id: 9,
+  return row({
     port: 51820,
     protocol,
     remark: protocol,
@@ -137,7 +145,7 @@ function inboundOf(
   });
 }
 
-function clonedSettings(source: DBInbound) {
+function clonedSettings(source: DbInboundLike) {
   return JSON.parse(buildClonePayload(source, 23456, null).settings);
 }
 
@@ -483,7 +491,7 @@ describe('buildClonePayload protocol credentials', () => {
       security: 'reality',
       realitySettings: { privateKey: 'k', shortIds: ['ab'] },
     };
-    const source = new DBInbound({
+    const source = row({
       protocol: 'amneziawg',
       remark: 'awg',
       settings: structuredClone(settings),

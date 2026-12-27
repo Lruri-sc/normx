@@ -13,11 +13,7 @@ export const SockoptDomainStrategySchema = z.enum([
   'ForceIPv4v6',
   'ForceIPv4',
 ]);
-export type SockoptDomainStrategy = z.infer<typeof SockoptDomainStrategySchema>;
-
 export const TproxyModeSchema = z.enum(['off', 'redirect', 'tproxy']);
-export type TproxyMode = z.infer<typeof TproxyModeSchema>;
-
 export const AddressPortStrategySchema = z.enum([
   'none',
   'SrvPortOnly',
@@ -27,16 +23,12 @@ export const AddressPortStrategySchema = z.enum([
   'TxtAddressOnly',
   'TxtPortAndAddress',
 ]);
-export type AddressPortStrategy = z.infer<typeof AddressPortStrategySchema>;
-
 export const HappyEyeballsSchema = z.object({
   tryDelayMs: z.number().int().min(0).default(250),
   prioritizeIPv6: z.boolean().default(false),
   interleave: z.number().int().min(0).default(1),
   maxConcurrentTry: z.number().int().min(0).default(4),
 });
-export type HappyEyeballs = z.infer<typeof HappyEyeballsSchema>;
-
 export const CustomSockoptSchema = z.object({
   system: z.enum(['linux', 'windows', 'darwin']).optional(),
   // Prefix of tcp4/tcp6/udp4/udp6; the core tries an option without one on every socket.
@@ -85,9 +77,3 @@ const SockoptObjectSchema = z.object({
   customSockopt: z.array(CustomSockoptSchema).default([]),
 });
 export const SockoptStreamSettingsSchema = z.preprocess(canonicalSockoptKeys, SockoptObjectSchema);
-export type SockoptStreamSettings = z.infer<typeof SockoptStreamSettingsSchema>;
-
-// What a form writes when the block is switched on; a stored block never gains a value from here.
-export function newSockoptSettings(): SockoptStreamSettings {
-  return SockoptStreamSettingsSchema.parse({ tcpcongestion: 'bbr' });
-}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { genWireguardConfigs, genWireguardLinks } from '@/lib/xray/inbound-link';
+import { genWireguardLinks, genWireguardPeerConfigs } from '@/lib/xray/inbound-link';
 import { InboundSchema } from '@/schemas/api/inbound';
 
 // Multi-client WireGuard renders one link/config per entry in settings.clients
@@ -50,15 +50,14 @@ describe('wireguard multi-client link/config fan-out', () => {
   });
 
   it('emits one .conf per client with its own address', () => {
-    const out = genWireguardConfigs({
+    const configs = genWireguardPeerConfigs({
       inbound: wgInbound(),
       remark: 'wg-mc',
       fallbackHostname: 'wg.example.test',
     });
-    const configs = out.split('\r\n[Interface]').length;
-    expect(out).toContain('Address = 10.0.0.2/32');
-    expect(out).toContain('Address = 10.0.0.3/32');
-    expect(configs).toBe(2);
+    expect(configs.flat()).toHaveLength(2);
+    expect(configs[0][0]).toContain('Address = 10.0.0.2/32');
+    expect(configs[1][0]).toContain('Address = 10.0.0.3/32');
   });
 
   it('falls back to settings.peers for legacy single-config inbounds', () => {

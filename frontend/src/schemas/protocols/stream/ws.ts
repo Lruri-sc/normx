@@ -5,8 +5,6 @@ import { z } from 'zod';
 // `host` are the WS request line / Host header overrides. `heartbeatPeriod`
 // in seconds; 0 disables heartbeats.
 export const WsHeaderMapSchema = z.record(z.string(), z.string());
-export type WsHeaderMap = z.infer<typeof WsHeaderMapSchema>;
-
 export const WsStreamSettingsSchema = z.object({
   acceptProxyProtocol: z.boolean().default(false),
   path: z.string().default('/'),
@@ -14,4 +12,3 @@ export const WsStreamSettingsSchema = z.object({
   headers: WsHeaderMapSchema.default({}),
   heartbeatPeriod: z.number().int().min(0).default(0),
 });
-export type WsStreamSettings = z.infer<typeof WsStreamSettingsSchema>;

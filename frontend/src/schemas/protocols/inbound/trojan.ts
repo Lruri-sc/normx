@@ -7,8 +7,6 @@ export const TrojanFallbackSchema = z.object({
   dest: z.union([z.string(), z.number()]).default(''),
   xver: z.number().int().min(0).default(0),
 });
-export type TrojanFallback = z.infer<typeof TrojanFallbackSchema>;
-
 export const TrojanClientSchema = z.object({
   password: z.string().min(1),
   email: z.string().min(1),
@@ -26,8 +24,6 @@ export const TrojanClientSchema = z.object({
   created_at: z.number().int().optional(),
   updated_at: z.number().int().optional(),
 });
-export type TrojanClient = z.infer<typeof TrojanClientSchema>;
-
 export const TrojanInboundSettingsSchema = z.object({
   clients: z.array(TrojanClientSchema).default([]),
   fallbacks: z.array(TrojanFallbackSchema).default([]),

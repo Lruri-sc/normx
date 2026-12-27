@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
 
-import { InboundSettingsSchema } from '@/schemas/protocols';
+import { InboundSettingsSchema } from '@/schemas/protocols/inbound';
 
 // import.meta.glob (eager, default-import) gives us {path: parsedJson} at
 // compile time — no fs, no @types/node. Vitest inherits the vite/client

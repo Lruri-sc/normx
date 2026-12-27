@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
 
-import { SecuritySettingsSchema } from '@/schemas/protocols';
+import { SecuritySettingsSchema } from '@/schemas/protocols/security';
 import { RealityStreamSettingsSchema } from '@/schemas/protocols/security/reality';
 import { TlsStreamSettingsSchema } from '@/schemas/protocols/security/tls';
 

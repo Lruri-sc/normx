@@ -5,8 +5,6 @@ import { PortSchema } from '@/schemas/primitives';
 import { AlpnSchema, UtlsFingerprintSchema } from '@/schemas/protocols/security/tls';
 
 export const ExternalProxyForceTlsSchema = z.enum(['same', 'tls', 'none']);
-export type ExternalProxyForceTls = z.infer<typeof ExternalProxyForceTlsSchema>;
-
 // An inbound can advertise external proxy fronts (CDN edges, mirror nodes)
 // that share its config but vary the dest+port+SNI for the share link. The
 // panel form ships rows of this shape; link generators iterate them when

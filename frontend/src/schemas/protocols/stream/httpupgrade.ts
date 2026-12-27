@@ -10,4 +10,3 @@ export const HttpUpgradeStreamSettingsSchema = z.object({
   host: z.string().default(''),
   headers: WsHeaderMapSchema.default({}),
 });
-export type HttpUpgradeStreamSettings = z.infer<typeof HttpUpgradeStreamSettingsSchema>;

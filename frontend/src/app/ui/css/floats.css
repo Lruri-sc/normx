@@ -1,0 +1,91 @@
+/* 底部只有这两条：刚做了什么、改了几处 */
+.floats {
+  position: fixed;
+  inset: auto var(--s3) var(--s4);
+  z-index: 4;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: var(--s2);
+  pointer-events: none;
+}
+.floats > * {
+  max-width: 100%;
+  display: grid;
+  justify-items: center;
+}
+.dock,
+.toast {
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  pointer-events: auto;
+  animation: rise 0.22s var(--ease);
+}
+.dock {
+  border-radius: var(--pill);
+  white-space: nowrap;
+  padding: 6px 6px 6px 22px;
+  gap: var(--s4);
+  background: color-mix(in srgb, var(--raised) 86%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: var(--shadow);
+}
+.dock > div {
+  display: flex;
+  gap: var(--s4);
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-inline-end: var(--s4);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+}
+.dock :is(.link, .btn) {
+  flex: none;
+}
+/* 话再长，两个按钮也不分开；圆角不跟着变 */
+.dock:has(> .ends) {
+  max-width: min(100%, 48rem);
+  border-radius: 28px;
+}
+.dock:has(> .ends) > :first-child {
+  flex: 1 1 auto;
+  padding: 9px 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dock > .ends {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  margin-inline-start: auto;
+}
+/* 一行时是胶囊，长了就换行，圆角不变 */
+.toast {
+  max-width: min(100%, 44rem);
+  min-height: 48px;
+  padding: 0 var(--s4);
+  gap: var(--s4);
+  border-radius: 24px;
+  background: var(--ink);
+  color: var(--canvas);
+}
+.toast > span {
+  padding: 11px 0;
+  overflow-wrap: anywhere;
+}
+.toast button {
+  flex: none;
+  min-height: 48px;
+  font-weight: 600;
+}
+.toast :focus-visible {
+  outline-color: currentColor;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
