@@ -78,6 +78,10 @@
   .cats {
     grid-column: 1 / span 1;
   }
+  .gate {
+    --wide: calc(2 * var(--t5));
+    margin-top: var(--s5);
+  }
   .prefs > div {
     grid-column: 2 / -1;
     padding-inline-start: var(--s5);

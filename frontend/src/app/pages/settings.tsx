@@ -5,6 +5,7 @@ import { Navigate, useParams } from 'react-router';
 import { isDown, nodeName, nodeNow, useDefaults, useHere, useNodes } from '../data/nodes';
 import { CHANNEL_IDS, CHANNELS, eventKey, EVENTS } from '../data/settings';
 import { useStatus } from '../data/server';
+import { told } from '../told';
 import { Form, isShown } from '../ui/form';
 import { lasting } from '../ui/format';
 import { L, NB, pre, T } from '../ui/lang';
@@ -214,6 +215,10 @@ export function Settings() {
                 <span>{T(name)}</span>
               </Link>
             ))}
+            <p className="gate num">
+              <span className="sr">{L('版本', 'Version')} </span>
+              {told('panel-version')}
+            </p>
           </nav>
           <div>
             <Groups key={at} category={category} around={board.around} />

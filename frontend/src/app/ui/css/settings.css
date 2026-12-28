@@ -16,6 +16,25 @@
 .cats .tab {
   align-items: flex-start;
 }
+/* 门和标题的两个字一样宽，离分类也和标题离分类一样远，脚下是版本号 */
+.gate {
+  --wide: calc(2 * var(--t6));
+  margin-top: 55px;
+  color: var(--ink-2);
+  font-size: var(--t1);
+}
+/* 图的四周多出一圈，影子在里面化开 */
+.gate::before {
+  content: '';
+  display: block;
+  width: calc(var(--wide) * 15 / 14);
+  aspect-ratio: 360 / 417;
+  margin: 0 0 12px calc(var(--wide) / -28);
+  background: url('../gate.png') center / 100% 100% no-repeat;
+}
+[data-mode='dark'] .gate::before {
+  background-image: url('../gate-dark.png');
+}
 .prefs > div {
   grid-column: 3 / -1;
 }
