@@ -127,18 +127,27 @@ func preparePostgresInboundMigration(tx *gorm.DB, repairSchema bool) error {
 	return apply(tx)
 }
 
+// GORM's DropColumn rebuilds the table: that loses its own triggers, and fails while a
+// trigger on another table names it. SQLite drops the column in place.
+func dropSQLiteAllTimeColumns(tx *gorm.DB) error {
+	for _, table := range []string{"inbounds", "client_traffics"} {
+		if !tx.Migrator().HasColumn(table, "all_time") {
+			continue
+		}
+		if err := tx.Exec("ALTER TABLE " + table + " DROP COLUMN all_time").Error; err != nil {
+			return fmt.Errorf("drop %s.all_time: %w", table, err)
+		}
+	}
+	return nil
+}
+
 func (s *InboundService) MigrationRequirements() error {
 	return runInboundMigration(database.GetDB(), true, s.migrationRequirements)
 }
 
 func (s *InboundService) migrationRequirements(tx *gorm.DB) (err error) {
-	if tx.Name() == database.DialectSQLite && tx.Migrator().HasColumn(&model.Inbound{}, "all_time") {
-		if err = tx.Migrator().DropColumn(&model.Inbound{}, "all_time"); err != nil {
-			return
-		}
-	}
-	if tx.Name() == database.DialectSQLite && tx.Migrator().HasColumn(&xray.ClientTraffic{}, "all_time") {
-		if err = tx.Migrator().DropColumn(&xray.ClientTraffic{}, "all_time"); err != nil {
+	if tx.Name() == database.DialectSQLite {
+		if err = dropSQLiteAllTimeColumns(tx); err != nil {
 			return
 		}
 	}

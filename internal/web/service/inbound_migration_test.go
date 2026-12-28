@@ -357,6 +357,69 @@ func TestMigrationRequirements_NormalizesShareAddressFields(t *testing.T) {
 	}
 }
 
+// A panel older than v3.1.0 still has all_time in both tables, and client_inbounds
+// carries triggers that name inbounds by the time the column is dropped.
+func TestMigrateDBDropsAllTimeFromOlderPanels(t *testing.T) {
+	dbDir := t.TempDir()
+	t.Setenv("XUI_DB_FOLDER", dbDir)
+	dbtest.InitDB(t, filepath.Join(dbDir, "x-ui.db"))
+	db := database.GetDB()
+	if db.Name() != database.DialectSQLite {
+		t.Skip("the PostgreSQL columns are dropped by preparePostgresInboundMigration")
+	}
+
+	retired := []string{"inbounds", "client_traffics"}
+	for _, table := range retired {
+		if err := db.Exec("ALTER TABLE " + table + " ADD COLUMN all_time integer DEFAULT 0").Error; err != nil {
+			t.Fatalf("add all_time to %s: %v", table, err)
+		}
+	}
+	inbound := &model.Inbound{
+		Tag: "in-443", Remark: "daily", Enable: true, Port: 443, Protocol: model.VLESS,
+		Settings:       `{"clients":[{"email":"alice","id":"ce8d33df-3a64-4f10-8f9b-91c3a8e0c010","enable":true}]}`,
+		StreamSettings: `{"network":"tcp","security":"none"}`,
+	}
+	if err := db.Create(inbound).Error; err != nil {
+		t.Fatalf("create inbound: %v", err)
+	}
+	if err := db.Create(&xray.ClientTraffic{InboundId: inbound.Id, Email: "alice", Enable: true, Up: 3, Down: 41}).Error; err != nil {
+		t.Fatalf("create traffic: %v", err)
+	}
+
+	svc := &InboundService{}
+	if err := svc.MigrateDBOn(db); err != nil {
+		t.Fatalf("MigrateDBOn: %v", err)
+	}
+
+	for _, table := range retired {
+		if db.Migrator().HasColumn(table, "all_time") {
+			t.Errorf("%s still has all_time", table)
+		}
+	}
+	var traffic xray.ClientTraffic
+	if err := db.Where("email = ?", "alice").First(&traffic).Error; err != nil {
+		t.Fatalf("read traffic: %v", err)
+	}
+	if traffic.Up != 3 || traffic.Down != 41 {
+		t.Errorf("traffic = %d up, %d down; want 3 up, 41 down", traffic.Up, traffic.Down)
+	}
+
+	revision := func() (token string) {
+		t.Helper()
+		if err := db.Raw("SELECT snapshot_revision FROM inbounds WHERE id = ?", inbound.Id).Scan(&token).Error; err != nil {
+			t.Fatalf("read revision: %v", err)
+		}
+		return token
+	}
+	before := revision()
+	if err := db.Exec("UPDATE inbounds SET remark = 'renamed' WHERE id = ?", inbound.Id).Error; err != nil {
+		t.Fatalf("rename inbound: %v", err)
+	}
+	if after := revision(); after == before {
+		t.Errorf("revision stayed %q after an edit; the inbounds triggers were lost", after)
+	}
+}
+
 func TestMigrateDBRepairsLegacyInboundEnableWithScopedTrigger(t *testing.T) {
 	db := initNodeSnapshotDB(t, filepath.Join(t.TempDir(), "legacy-enable.db"))
 	if db.Name() != database.DialectPostgres {
