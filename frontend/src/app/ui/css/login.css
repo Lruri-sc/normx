@@ -38,6 +38,8 @@
   align-items: center;
   margin: 0;
   padding-block: var(--s5);
+  /* 圆点停在正文的右边线上 */
+  padding-inline-end: max(var(--s5), calc(50% - 520px));
 }
 .login .wave canvas {
   height: 100%;

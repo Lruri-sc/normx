@@ -147,7 +147,13 @@ export function useWave(as: Drawing, track: Track, labels: readonly string[]) {
           {text}
         </span>
       ))}
-      <b style={spot ? { left: `clamp(48px, ${percent(spot.x)}, 100% - 48px)` } : undefined}>
+      <b
+        style={
+          spot
+            ? { left: `clamp(48px, ${percent(spot.x)}, 100% + var(--spare, 0px) - 48px)` }
+            : undefined
+        }
+      >
         {spot &&
           (track.step >= 1000
             ? `${weekday(spot.at)} ${clock(spot.at)}`

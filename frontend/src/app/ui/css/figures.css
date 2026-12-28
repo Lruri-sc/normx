@@ -148,9 +148,19 @@
 .wave {
   margin-top: var(--s4);
 }
-/* 从窗口左边一路画到此刻，圆点停在正文的右边线上 */
+/* 登记成长度，画线的代码读到的才是算好的像素 */
+@property --fade {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+/* 圆点停在正文和窗口右边的正中。左边从正文的边线开始淡出，到窗口边正好没有：
+   淡掉的和空出来的一样重，整条线的重心就在页面中线上 */
 .wave[data-as='line'] {
-  padding-inline-end: max(var(--s5), calc(50% - 520px));
+  --fade: max(100vw / 6, 50vw - 520px);
+  /* 圆点右边空着的地方，读数的时间可以用，好落在圆点正下方 */
+  --spare: max(44px, 25vw - 260px);
+  padding-inline-end: max(var(--s5), 25% - 260px);
 }
 :is(.wave, .lane) canvas {
   width: 100%;

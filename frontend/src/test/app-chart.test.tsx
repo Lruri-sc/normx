@@ -12,6 +12,7 @@ import { Mini } from '@/app/ui/parts';
 import { DRAWINGS, PENS, setDrawing } from '@/app/ui/pens';
 import type { Track } from '@/app/ui/series';
 import { SpotProvider } from '@/app/ui/spot';
+import { Trace } from '@/app/ui/trace';
 import { queryClient } from '@/queryClient';
 
 import { FRESH } from './fresh-settings';
@@ -147,6 +148,62 @@ it('draws lines nothing can be seen through, whether one is being read or not', 
   pen.aim(pen.near(520));
   pen.stop();
   expect(new Set(alphas)).toEqual(new Set([1]));
+});
+
+/** A sheet that knows, for each thing drawn on it, how much of that is left at a place across the picture. */
+const slate = () => {
+  vi.stubGlobal('Path2D', Outline);
+  type Strength = (x: number) => number;
+  const things: Strength[] = [];
+  const own: Record<string, unknown> = {
+    globalAlpha: 1,
+    createLinearGradient: (from: number, _: number, to: number) =>
+      Object.assign((x: number) => Math.min(1, (x - from) / (to - from)), { addColorStop() {} }),
+    stroke: ({ drawn }: Outline) =>
+      things.push((x) => Number(drawn.some((at) => at[0][0] <= x && x < at[at.length - 1][0]))),
+    fillRect: (from: number, _: number, wide: number) => {
+      const { globalAlpha: alpha, fillStyle: ink } = own;
+      if (own.globalCompositeOperation === 'destination-in')
+        things.forEach((was, i) => (things[i] = (x) => was(x) * (ink as Strength)(x)));
+      else things.push((x) => (from <= x && x < from + wide ? (alpha as number) : 0));
+    },
+  };
+  const pencil = new Proxy(own, {
+    get: (_, name: string) => own[name] ?? (() => undefined),
+    set: (_, name: string, value) => {
+      own[name] = value;
+      return true;
+    },
+  });
+  /** Of everything that can be seen near the right edge: how much of it is left at these places. */
+  const left = (...places: number[]) =>
+    things
+      .filter((strong) => strong(900) > 0)
+      .map((strong) => places.map((x) => +(strong(x) / strong(900)).toFixed(3)));
+  return { pencil: pencil as unknown as CanvasRenderingContext2D, left };
+};
+
+// Yesterday was cut off at the edge, and next to what did fade the level line below it went on alone.
+it.each([
+  ['right now', true],
+  ['a day', false],
+])('lets a line come out of nothing on the left, and all that belongs to it: %s', (_, live) => {
+  const { pencil: g, left } = slate();
+  const el = paper();
+  el.getContext = (() => g) as unknown as typeof el.getContext;
+  el.style.setProperty('--fade', '300px');
+  document.body.append(el);
+  const pen = new PENS.line(el);
+  pen.show({ id: 'x', step: 2, last: LAST, live, a: steps(60), b: steps(60) });
+  pen.fit();
+  pen.stop();
+  el.remove();
+  // Download, upload and the level line.
+  expect(left(0, 150, 300, 1000)).toEqual([
+    [0, 0.5, 1, 1],
+    [0, 0.5, 1, 1],
+    [0, 0.5, 1, 1],
+  ]);
 });
 
 // Hundreds of thin upright stripes shimmered and tired the eyes, so there may only be whole shapes.
@@ -448,6 +505,21 @@ describe('the picture on the page', () => {
     const ago = (LAST + 1000 - (pen.point(pen.near(place))?.at ?? NaN)) / 1000;
     expect(Math.abs(ago - 60)).toBeLessThan(as === 'bars' ? 1.1 : 0.6);
     expect(container.querySelectorAll('.axis span')).toHaveLength(3);
+  });
+
+  // On the way in nothing may change below the line: there the level one is the ground, from edge to edge.
+  it('keeps the ground whole on the sign-in page, where only the line fades', () => {
+    const { pencil: g, left } = slate();
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(g as never);
+    vi.mocked(HTMLCanvasElement.prototype.getBoundingClientRect).mockImplementation(
+      room(1000, 224),
+    );
+    render(<Trace of={{ current: document.createElement('form') }} />);
+    expect(left(0, 150, 300, 990)).toEqual([
+      [0, 0.5, 1, 1],
+      [0, 0.5, 1, 1],
+      [1, 1, 1, 1],
+    ]);
   });
 
   // One number from this moment beside one from another would be worse than none.

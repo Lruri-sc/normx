@@ -54,22 +54,25 @@ export function Trace({ of }: { of: RefObject<HTMLFormElement | null> }) {
       g.setTransform(fine, 0, 0, fine, 0, 0);
       g.globalAlpha = 1;
       g.clearRect(0, 0, w, h);
-      lines({
-        g,
-        w,
-        h,
-        ink: css.color,
-        paper: css.getPropertyValue('--canvas'),
-        n,
-        x,
-        seen: points.map(() => true),
-        a: points.map(height(0)),
-        b: points.map(height(1)),
-        read: -1,
-        live: true,
-        lid: 1,
-        rest: 0,
-      });
+      lines(
+        {
+          g,
+          w,
+          h,
+          ink: css.color,
+          paper: css.getPropertyValue('--canvas'),
+          n,
+          x,
+          seen: points.map(() => true),
+          a: points.map(height(0)),
+          b: points.map(height(1)),
+          read: -1,
+          fade: 0.3 * w,
+          lid: 1,
+          rest: 0,
+        },
+        true,
+      );
       if (beats.length && !calm.matches) wake();
     };
     const wake = () => {

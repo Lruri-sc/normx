@@ -45,7 +45,8 @@ export interface Shot extends Omit<Look, 'b'> {
   b: number[] | null;
   /** The mark that is being read, or -1. */
   read: number;
-  live: boolean;
+  /** How far in from the left a line still comes out of nothing, in px. */
+  fade: number;
 }
 
 /** How many values came in since then. The clock can’t tell: a busy server answers late. */
@@ -249,7 +250,7 @@ export abstract class Pen {
       seen,
       b: down && this.drawn.b,
       read: this.read,
-      live: Boolean(track.live),
+      fade: parseFloat(css.getPropertyValue('--fade')) || 0,
     });
     g.globalAlpha = 1;
     return moving;
@@ -336,8 +337,11 @@ class RowPen extends MirrorPen {
 
 /** Room for the dot at the end of a line. */
 export const LINE_END = 4;
-/** 折线：两条线从同一条底线往上画，圆点是最新画到的地方 */
-export function lines({ g, w, h, ink, paper, n, x, seen, a, b, read, live, lid, rest }: Shot) {
+/** 折线：两条线从同一条底线往上画，圆点是最新画到的地方。底线跟着线一起淡出；`whole`：它一直通到最左边 */
+export function lines(
+  { g, w, h, ink, paper, n, x, seen, a, b, read, fade, lid, rest }: Shot,
+  whole = false,
+) {
   const low = h - 6;
   const y = (v: number) => low - v * (h - 12);
   // Safari draws a long line in pieces that overlap. If it could be seen through, each joint would be a dot.
@@ -373,24 +377,28 @@ export function lines({ g, w, h, ink, paper, n, x, seen, a, b, read, live, lid, 
       g.fill();
     }
   };
+  const level = () => {
+    g.fillStyle = ink;
+    g.globalAlpha = 0.14;
+    g.fillRect(0, low + 1, w, 1);
+    g.globalAlpha = 0.14 * rest;
+    g.fillRect(0, Math.round(y(lid)) - 1, w, 1);
+  };
   if (b) line(b, 0.48);
   line(a, 1);
+  if (!whole) level();
   // What is about to leave on the left fades out.
-  if (live) {
-    const fade = g.createLinearGradient(0, 0, 0.3 * w, 0);
-    fade.addColorStop(0, 'transparent');
-    fade.addColorStop(1, '#000');
+  if (fade) {
+    const out = g.createLinearGradient(0, 0, fade, 0);
+    out.addColorStop(0, 'transparent');
+    out.addColorStop(1, '#000');
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'destination-in';
-    g.fillStyle = fade;
+    g.fillStyle = out;
     g.fillRect(0, 0, w, h);
     g.globalCompositeOperation = 'source-over';
   }
-  g.fillStyle = ink;
-  g.globalAlpha = 0.14;
-  g.fillRect(0, low + 1, w, 1);
-  g.globalAlpha = 0.14 * rest;
-  g.fillRect(0, Math.round(y(lid)) - 1, w, 1);
+  if (whole) level();
   if (b) dot(b, 0.48);
   dot(a, 1);
 }

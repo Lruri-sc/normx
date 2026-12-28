@@ -29,7 +29,9 @@
     justify-content: flex-start;
     margin: var(--s2) 0 -12px;
   }
-  .wave[data-as='line'] {
+  .wave[data-as='line'],
+  .login .wave[data-as='line'] {
+    --spare: var(--s4);
     padding-inline-end: var(--s4);
   }
   .login {
