@@ -15,6 +15,14 @@ export function linkName(remark: string, person: string): string {
   return rest === remark || name.length < rest.length || !rest ? name : remark;
 }
 
+/** The end of a link stays in one piece: its name, or enough characters not to look left behind. */
+export function cutLink(link: string): [string, string] {
+  const at = link.search(/#[^#]*$|.{8}$/);
+  const end = link.slice(at);
+  const name = end.startsWith('#') && parseLinkParts(link)?.remark;
+  return [link.slice(0, at), name ? `#${name}` : end];
+}
+
 /** What a link is called on the page of the person it belongs to, and how it connects. */
 export function describeLink(link: string, person: string, i: number, spare = '') {
   const parts = parseLinkParts(link);

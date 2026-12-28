@@ -4,7 +4,7 @@ import { countryName, makerOf } from '@/app/data/exit/vendors';
 import { feedOf } from '@/app/data/feeds';
 import type { Feed } from '@/app/data/feeds';
 import { fileIn } from '@/app/data/geo';
-import { describeLink, linkName } from '@/app/data/links';
+import { cutLink, describeLink, linkName } from '@/app/data/links';
 import { named } from '@/app/ui/lang';
 
 describe('what a link is called', () => {
@@ -30,6 +30,16 @@ describe('what a link is called', () => {
     // As on the network page: plain TCP goes without saying.
     expect(link('tcp', 'reality', 'Web-kevin')).toEqual({ name: 'Web', note: 'VLESS · REALITY' });
     expect(describeLink('gibberish', 'kevin', 2)).toEqual({ name: '第 3\u00a0条', note: '' });
+  });
+
+  it.each([
+    ['vless://id@a.example:443?type=tcp', '#Web-kevin', '#Web-kevin'],
+    ['vless://id@a.example:443?type=tcp', '#%E4%B8%9C%E4%BA%AC-01', '#东京-01'],
+    // Too short to stand on a line of its own, or no name at all.
+    ['vless://id@a.example:443?typ', 'e=tcp#PQ', 'e=tcp#PQ'],
+    ['vmess://eyJ2IjoiMiIsInBzIjoiVG9y', 'eW8ifQ==', 'eW8ifQ=='],
+  ])('ends %s%s with a piece that is never broken: %s', (body, end, shown) => {
+    expect(cutLink(body + end)).toEqual([body, shown]);
   });
 });
 

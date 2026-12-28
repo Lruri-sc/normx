@@ -186,13 +186,22 @@
   font-size: var(--t1);
   line-height: 20px;
   color: var(--ink-2);
+  overflow-wrap: anywhere;
 }
 .url:hover {
   color: var(--ink);
 }
 /* 最后一段放得下就整段换行，不在连字符处断开 */
-.url span {
+.tail {
   display: inline-block;
+}
+/* 直连链接里没有完整的词，处处可断，每行才一样长；再长也不超过二维码的高 */
+.direct {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 16;
+  overflow: hidden;
+  line-break: anywhere;
 }
 .bigname {
   display: block;

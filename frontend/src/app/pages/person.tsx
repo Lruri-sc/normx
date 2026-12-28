@@ -23,6 +23,7 @@ import {
 } from '../data/people';
 import type { Person, PersonDoc, Seen } from '../data/people';
 import { Slot } from '../ui/choose';
+import { Direct } from '../ui/code-row';
 import { copyLink, handOver } from '../ui/copy';
 import { ago, amount, speed } from '../ui/format';
 import { Form } from '../ui/form';
@@ -77,15 +78,21 @@ function useDoing(p: Person, state: Seen): string {
 
 /** One picture that sets up everything: the subscription, or the only link there is without one. */
 function Code({ value, name }: { value: string; name: string }) {
-  const text = value.replace(/^https?:\/\//, '');
-  const cut = text.lastIndexOf('/') + 1;
+  const address = /^https?:\/\/(.+)/.exec(value)?.[1];
+  const cut = address ? address.lastIndexOf('/') + 1 : 0;
   return (
     <aside className="code-side">
       <Qr value={value} />
       <Button className="url" onPress={() => void copyLink(value)}>
-        {breakable(text.slice(0, cut))}
-        <wbr />
-        <span>{text.slice(cut)}</span>
+        {address ? (
+          <>
+            {breakable(address.slice(0, cut))}
+            <wbr />
+            <span className="tail">{address.slice(cut)}</span>
+          </>
+        ) : (
+          <Direct link={value} />
+        )}
       </Button>
       <Act onPress={() => handOver(qrPng(value), `${name}.png`)}>
         {L('保存二维码', 'Save QR code')}

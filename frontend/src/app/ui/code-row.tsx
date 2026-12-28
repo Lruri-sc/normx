@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { FileManager } from '@/utils';
 
+import { cutLink } from '../data/links';
 import { copy, copyLink } from './copy';
 import { L } from './lang';
 import { Act, Does } from './parts';
@@ -19,6 +20,17 @@ export function QrSlot({ of, value }: { of: string; value: string }) {
       </div>
     </Unfold>
   ) : null;
+}
+
+/** A share link in full: nothing in it is a word, so any character may end a line. */
+export function Direct({ link }: { link: string }) {
+  const [body, end] = cutLink(link);
+  return (
+    <span className="direct">
+      {body}
+      <span className="tail">{end}</span>
+    </span>
+  );
 }
 
 /** One thing that can be scanned, copied, and sometimes saved as a file. */
