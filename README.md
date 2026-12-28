@@ -1,13 +1,22 @@
-# Normx
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="media/icon-dark.png">
+    <img alt="" src="media/icon-light.png" width="98">
+  </picture>
+  <br>
+  Normx
+</h1>
+
+**中文** | [English](README.en.md)
 
 Xray 管理面板，基于 3x-ui。功能沿用，界面重新设计。
 
-[English](README.en.md)
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="media/zh/overview-dark.png">
-  <img alt="概览" src="media/zh/overview-light.png">
-</picture>
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="media/zh/overview-dark.png">
+    <img align="top" alt="概览" src="media/zh/overview-light.png">
+  </picture>
+</p>
 
 面板分为概览、用户、网络、设置四页，没有弹窗。改动先汇总在页面底部，确认后一次应用。支持浅色与深色、桌面与手机、中文与英文。
 
@@ -15,19 +24,23 @@ Xray 管理面板，基于 3x-ui。功能沿用，界面重新设计。
 
 入站、路由、出站在同一张图上，连线表示流量的走向。输入域名，可以测试命中哪条规则、从哪个出站离开。
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="media/zh/network-dark.png">
-  <img alt="网络" src="media/zh/network-light.png">
-</picture>
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="media/zh/network-dark.png">
+    <img align="top" alt="网络" src="media/zh/network-light.png">
+  </picture>
+</p>
 
 ## 用户
 
 已用流量、到期时间和实时速率在同一张表里，可以筛选、排序和批量编辑。
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="media/zh/users-dark.png">
-  <img alt="用户" src="media/zh/users-light.png">
-</picture>
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="media/zh/users-dark.png">
+    <img align="top" alt="用户" src="media/zh/users-light.png">
+  </picture>
+</p>
 
 ## 安装
 

@@ -1,13 +1,22 @@
-# Normx
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="media/icon-dark.png">
+    <img alt="" src="media/icon-light.png" width="98">
+  </picture>
+  <br>
+  Normx
+</h1>
+
+[中文](README.md) | **English**
 
 A control panel for Xray, based on 3x-ui. The same features, with a redesigned interface.
 
-[中文](README.md)
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="media/en/overview-dark.png">
-  <img alt="Overview" src="media/en/overview-light.png">
-</picture>
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="media/en/overview-dark.png">
+    <img align="top" alt="Overview" src="media/en/overview-light.png">
+  </picture>
+</p>
 
 Four pages: Overview, Users, Network and Settings. No pop-ups. Changes collect at the bottom of the page and are applied together. It works in light and dark, on desktop and phone, in Chinese and English.
 
@@ -15,19 +24,23 @@ Four pages: Overview, Users, Network and Settings. No pop-ups. Changes collect a
 
 Inbounds, routing and outbounds share one diagram, and the lines show where traffic goes. Enter a domain to see which rule it matches and which outbound it leaves through.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="media/en/network-dark.png">
-  <img alt="Network" src="media/en/network-light.png">
-</picture>
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="media/en/network-dark.png">
+    <img align="top" alt="Network" src="media/en/network-light.png">
+  </picture>
+</p>
 
 ## Users
 
 Data used, expiry and live speed are in one table. Filter it, sort it, or edit many users at once.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="media/en/users-dark.png">
-  <img alt="Users" src="media/en/users-light.png">
-</picture>
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="media/en/users-dark.png">
+    <img align="top" alt="Users" src="media/en/users-light.png">
+  </picture>
+</p>
 
 ## Install
 
