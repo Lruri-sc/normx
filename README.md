@@ -52,8 +52,6 @@ Xray 管理面板，基于 3x-ui。功能沿用，界面重新设计。
 bash <(curl -Ls https://raw.githubusercontent.com/Lruri-sc/normx/main/install.sh)
 ```
 
-安装包尚未发布，第一个版本发布后这条命令才可用，在此之前请从源码运行。
-
 以 root 运行，适用于 Ubuntu、Debian、CentOS、Fedora、Arch、openSUSE、Alpine 等 Linux 发行版。安装完成后，终端会显示面板地址、用户名和密码，之后用 `x-ui` 命令管理。
 
 从 3x-ui 切换也用这条命令，用户、入站和设置都会保留。适用于 3x-ui v3.13.0 及更早的版本，切换前请备份 `/etc/x-ui/x-ui.db`。
