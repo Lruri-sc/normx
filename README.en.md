@@ -1,15 +1,19 @@
-<h1>
+<div align="center">
+
+<h3>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="media/icon-dark.png">
     <img alt="" src="media/icon-light.png" width="98">
   </picture>
   <br>
   Normx
-</h1>
+</h3>
 
 [中文](README.md) | **English**
 
 A control panel for Xray, based on 3x-ui. The same features, with a redesigned interface.
+
+</div>
 
 <p>
   <picture>
