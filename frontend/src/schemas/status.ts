@@ -59,6 +59,7 @@ export const StatusSchema = z.object({
   uptime: z.number().optional(),
   appUptime: z.number().optional(),
   appStats: AppStatsSchema.optional(),
+  panelVersion: z.string().optional(),
   xray: XrayInfoSchema.optional(),
 });
 

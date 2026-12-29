@@ -51,7 +51,10 @@ export interface AmneziaWGInfo {
   running: boolean;
 }
 
-interface StatusInput extends Pick<ParsedStatusInput, 'resourceScope' | 'unavailableMetrics'> {
+interface StatusInput extends Pick<
+  ParsedStatusInput,
+  'resourceScope' | 'unavailableMetrics' | 'panelVersion'
+> {
   networkInterface?: ParsedStatusInput['networkInterface'];
   diskIO?: ParsedStatusInput['diskIO'];
   cpu?: number;
@@ -100,6 +103,7 @@ export class Status {
   uptime = 0;
   appUptime = 0;
   appStats: AppStats = { threads: 0, mem: 0, uptime: 0 };
+  panelVersion = '';
   xray: XrayInfo = { state: 'stop', errorMsg: '', version: '' };
   amneziawg: AmneziaWGInfo = { configured: false, running: false };
 
@@ -126,6 +130,7 @@ export class Status {
     this.uptime = data.uptime ?? 0;
     this.appUptime = data.appUptime ?? 0;
     this.appStats = data.appStats ?? this.appStats;
+    this.panelVersion = data.panelVersion ?? '';
     this.xray = { ...this.xray, ...(data.xray || {}) };
     this.amneziawg = { ...this.amneziawg, ...(data.amneziawg || {}) };
   }

@@ -3,9 +3,9 @@ import { Link } from 'react-aria-components';
 import { Navigate, useParams } from 'react-router';
 
 import { isDown, nodeName, nodeNow, useDefaults, useHere, useNodes } from '../data/nodes';
+import { useVersion } from '../data/panel';
 import { CHANNEL_IDS, CHANNELS, eventKey, EVENTS } from '../data/settings';
 import { useStatus } from '../data/server';
-import { told } from '../told';
 import { Form, isShown } from '../ui/form';
 import { lasting } from '../ui/format';
 import { L, NB, pre, T } from '../ui/lang';
@@ -181,6 +181,17 @@ function Groups({ category, around }: { category: Category; around: Around }) {
   );
 }
 
+/** The sign of the panel, with the version that runs now under it. */
+function Gate() {
+  const version = useVersion();
+  return (
+    <p className="gate num">
+      <span className="sr">{L('版本', 'Version')} </span>
+      {version}
+    </p>
+  );
+}
+
 export function Settings() {
   const { cat } = useParams();
   const at = cat ?? CATEGORIES[0].id;
@@ -215,10 +226,7 @@ export function Settings() {
                 <span>{T(name)}</span>
               </Link>
             ))}
-            <p className="gate num">
-              <span className="sr">{L('版本', 'Version')} </span>
-              {told('panel-version')}
-            </p>
+            <Gate />
           </nav>
           <div>
             <Groups key={at} category={category} around={board.around} />

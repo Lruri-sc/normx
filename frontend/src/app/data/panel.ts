@@ -1,12 +1,25 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 
 import { withBasePath } from '@/api/http-init';
+import { liveStatus } from '@/api/queries/useStatusQuery';
 import { keys } from '@/api/queryKeys';
+import type { Status } from '@/models/status';
+import { queryClient } from '@/queryClient';
 import { HttpUtil, PromiseUtil } from '@/utils';
 
 import { get, post } from '../api';
 import { told } from '../told';
 import { discard } from '../ui/sheet';
+
+/** The version that runs now. The page itself was only told the one it was loaded from. */
+export const useVersion = () =>
+  useQuery({ ...liveStatus, select: (status) => status.panelVersion }).data ||
+  told('panel-version');
+/** The panel was updated under the page that is open, which goes on as the old interface. */
+export function isOld() {
+  const now = queryClient.getQueryData<Status>(liveStatus.queryKey)?.panelVersion;
+  return Boolean(now) && now !== told('panel-version');
+}
 
 export interface UpdateInfo {
   channel: string;

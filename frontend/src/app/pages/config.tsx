@@ -12,7 +12,7 @@ import { store } from '../ui/store';
 import { tell } from '../ui/view';
 
 /** Half-typed JSON is kept here, so stepping away to look something up loses nothing. */
-const page = store<{ live: boolean; typed?: string }>({ live: false });
+export const page = store<{ live: boolean; typed?: string }>({ live: false });
 
 export function Config() {
   const sheet = useCoreSheet();

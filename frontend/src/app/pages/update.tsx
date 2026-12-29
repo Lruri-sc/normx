@@ -5,9 +5,8 @@ import { isNodePanelUpdateAvailable, supportsExplicitUpdateChannel } from '@/lib
 import { act } from '../api';
 import { nodeName, updateNodes } from '../data/nodes';
 import type { Channel, NodeRecord } from '../data/nodes';
-import { checkUpdate, updatePanel, useLatest } from '../data/panel';
+import { checkUpdate, updatePanel, useLatest, useVersion } from '../data/panel';
 import type { UpdateInfo } from '../data/panel';
-import { told } from '../told';
 import { Slot } from '../ui/choose';
 import type { Choice } from '../ui/choose';
 import { join, L, list, post, pre } from '../ui/lang';
@@ -16,9 +15,13 @@ import { tell, toggle, view } from '../ui/view';
 
 /** Asks for a newer panel, and offers it right where it was asked for. */
 export function useUpdate() {
+  const version = useVersion();
   const [info, setInfo] = useState<UpdateInfo | null>(null);
   const checking = view.use((now) => now.busy === 'check');
   const updating = view.use((now) => now.busy === 'update');
+  // Somebody may have installed it from the terminal since it was found.
+  const installed = !updating && info?.latestVersion.replace(/^v/, '') === version;
+  const offer = installed ? null : info;
   const run = async () => {
     const { ok, ...rest } = await act('update', updatePanel);
     if (!ok || !('result' in rest)) return;
@@ -33,25 +36,25 @@ export function useUpdate() {
       );
   };
   const choices = (): Choice[] => {
-    if (!info) return [];
+    if (!offer) return [];
     if (updating)
       return [
         { note: L('更新中，完成后将自动刷新…', 'Updating. This page reloads when it’s done…') },
       ];
-    const version = info.latestVersion;
+    const newer = offer.latestVersion;
     return [
       {
-        note: info.dockerImage
+        note: offer.dockerImage
           ? L(
-              `有新版本 ${version}，容器部署请更新镜像`,
-              `Version ${version} is available. Update the container image instead.`,
+              `有新版本 ${newer}，容器部署请更新镜像`,
+              `Version ${newer} is available. Update the container image instead.`,
             )
           : L(
-              `有新版本 ${version}，安装后将重启面板`,
-              `Version ${version} is available. The panel restarts afterwards.`,
+              `有新版本 ${newer}，安装后将重启面板`,
+              `Version ${newer} is available. The panel restarts afterwards.`,
             ),
       },
-      ...(info.dockerImage
+      ...(offer.dockerImage
         ? []
         : [
             {
@@ -63,10 +66,11 @@ export function useUpdate() {
     ];
   };
   return {
+    version,
     act: (
       <Act
         onPress={async () => {
-          if (view.get().open === 'update') {
+          if (offer && view.get().open === 'update') {
             toggle('update');
             return;
           }
@@ -83,16 +87,16 @@ export function useUpdate() {
         {checking ? L('检查中…', 'Checking…') : L('检查更新', 'Check for updates')}
       </Act>
     ),
-    slot: <Slot of="update" label={L('更新面板', 'Update panel')} choices={choices} />,
+    slot: offer && <Slot of="update" label={L('更新面板', 'Update panel')} choices={choices} />,
   };
 }
 
 /** The version in use, and the way to a newer one. */
 export function Version() {
-  const { act: check, slot } = useUpdate();
+  const { version, act: check, slot } = useUpdate();
   return (
     <>
-      <Line name={L('面板', 'Panel')} note={told('panel-version') || undefined}>
+      <Line name={L('面板', 'Panel')} note={version || undefined}>
         {check}
       </Line>
       {slot}

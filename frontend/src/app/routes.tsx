@@ -14,7 +14,8 @@ import { I18nProvider, RouterProvider as AriaRouter } from 'react-aria-component
 import { useWebSocketBridge } from '@/api/websocketBridge';
 
 import { useDefaults } from './data/nodes';
-import { Config } from './pages/config';
+import { isOld } from './data/panel';
+import { Config, page as config } from './pages/config';
 import { EntryPage } from './pages/entry';
 import { ExitPage } from './pages/exit';
 import { GroupPage } from './pages/exit/group';
@@ -50,6 +51,7 @@ import { SpotProvider } from './ui/spot';
 import { taste } from './ui/format';
 import { L, useLang } from './ui/lang';
 import { Btn, Lede } from './ui/parts';
+import { hasChanges } from './ui/sheet';
 import { Floats, Hero, NavBar, useTravel, Wrap } from './ui/shell';
 import { leaveItem, view } from './ui/view';
 
@@ -60,6 +62,12 @@ const useAnyHref = (to: string) => {
   return outside(to) ? to : inside;
 };
 
+/** What stays while one goes from page to page, but not when the browser loads one. */
+const inHand = () => {
+  const { busy, toast } = view.get();
+  return hasChanges() || config.get().typed !== undefined || Boolean(busy || toast?.run);
+};
+
 function Root() {
   const navigate = useNavigate();
   const now = useLang();
@@ -68,6 +76,11 @@ function Root() {
   useWebSocketBridge();
   useTravel();
   const go = (to: string, options?: NavigateOptions) => {
+    // After an update the server has a new interface, which comes with the next page.
+    if (isOld() && !inHand()) {
+      window.location.assign(`${rootPath()}${to}`);
+      return;
+    }
     const from = window.location.pathname.slice(rootPath().length) || '/';
     void navigate(to, {
       ...options,

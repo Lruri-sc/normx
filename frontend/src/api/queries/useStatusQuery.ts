@@ -7,8 +7,6 @@ import { Status } from '@/models/status';
 import { StatusSchema } from '@/schemas/status';
 import { keys } from '@/api/queryKeys';
 
-const POLL_INTERVAL_MS = 2000;
-
 async function fetchStatus(): Promise<Status> {
   const msg = await HttpUtil.get('/panel/api/server/status');
   if (!msg?.success) throw new Error(msg?.reason || 'Failed to fetch status');
@@ -17,14 +15,16 @@ async function fetchStatus(): Promise<Status> {
 }
 
 export const statusQuery = { queryKey: keys.server.status(), queryFn: fetchStatus };
+/** Asked for again and again, for as long as somebody is looking. */
+export const liveStatus = {
+  ...statusQuery,
+  refetchInterval: 2000,
+  refetchIntervalInBackground: false,
+  staleTime: 0,
+};
 
 export function useStatusQuery() {
-  const query = useQuery({
-    ...statusQuery,
-    refetchInterval: POLL_INTERVAL_MS,
-    refetchIntervalInBackground: false,
-    staleTime: 0,
-  });
+  const query = useQuery(liveStatus);
 
   const status = useMemo(() => query.data ?? new Status(), [query.data]);
   const refresh = async () => {

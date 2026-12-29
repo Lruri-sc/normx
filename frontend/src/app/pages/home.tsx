@@ -39,7 +39,6 @@ import {
   useTrack,
 } from '../data/server';
 import type { Metric, MetricId, Range } from '../data/server';
-import { told } from '../told';
 import { Chart, Tile } from '../ui/chart';
 import { close, Slot } from '../ui/choose';
 import type { Choice } from '../ui/choose';
@@ -547,7 +546,7 @@ function Here({ status, versioned }: { status: Status; versioned?: boolean }) {
       </Spec>
       <Spec title={L('面板', 'Panel')}>
         <Facts>
-          <Fact name={L('版本', 'Version')}>{told('panel-version') || '—'}</Fact>
+          <Fact name={L('版本', 'Version')}>{update.version || '—'}</Fact>
           <Fact name={L('内存占用', 'Memory')}>{amount(status.appStats.mem)}</Fact>
           <Fact name={L('线程', 'Threads')}>{status.appStats.threads}</Fact>
           <Fact name={L('自动备份', 'Auto backup')}>
