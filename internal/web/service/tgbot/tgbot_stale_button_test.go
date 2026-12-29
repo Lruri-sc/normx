@@ -60,12 +60,13 @@ func swapTestBot(t *testing.T, url string) {
 	if err != nil {
 		t.Fatalf("NewBot: %v", err)
 	}
+	// Before the swap: it waits for a probe left by an earlier test, which would ask this bot.
+	resetScreenArt()
 	setTestBot(newBot)
 	messageWorkerPool = make(chan struct{}, 10)
 	// The screen store is process-wide state: a screen left by an earlier test
 	// would make this one edit an unrelated message instead of sending.
 	screens.reset()
-	resetScreenArt()
 }
 
 func newStaleButtonTgbot(t *testing.T) *Tgbot {

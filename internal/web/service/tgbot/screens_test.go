@@ -509,14 +509,9 @@ func TestScreenArtReprobeWindow(t *testing.T) {
 	screenArtMu.Unlock()
 
 	tb.ensureScreenArt()
-	for range 50 {
-		if countMethod(calls(), "getUserProfilePhotos") > 0 {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	if countMethod(calls(), "getUserProfilePhotos") == 0 {
-		t.Error("a stale missing avatar was not re-probed")
+	artProbes.Wait()
+	if n := countMethod(calls(), "getUserProfilePhotos"); n != 1 {
+		t.Errorf("a stale missing avatar was probed %d times, want 1", n)
 	}
 
 	// A known avatar is inside its long window: no probe.
@@ -525,11 +520,10 @@ func TestScreenArtReprobeWindow(t *testing.T) {
 	artProbedAt = time.Now().Add(-2 * time.Minute)
 	screenArtMu.Unlock()
 
-	before := countMethod(calls(), "getUserProfilePhotos")
 	tb.ensureScreenArt()
-	time.Sleep(80 * time.Millisecond)
-	if countMethod(calls(), "getUserProfilePhotos") != before {
-		t.Error("a freshly read avatar was re-probed too eagerly")
+	artProbes.Wait()
+	if n := countMethod(calls(), "getUserProfilePhotos"); n != 1 {
+		t.Errorf("a freshly read avatar was re-probed too eagerly: %d probes, want 1", n)
 	}
 }
 
@@ -559,6 +553,27 @@ func TestScreenArtResetWaitsForAProbeLeftInFlight(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatal("the probe left in flight by the previous bot kept the new one from probing")
+}
+
+// A probe reads the bot once it runs, so one that started late asked the next test's server and was
+// counted as that test's own (CI flake in TestScreenArtReprobeWindow).
+func TestSwapTestBotLeavesALateProbeOnTheOldBot(t *testing.T) {
+	before, askedBefore := recordingServer(t, false)
+	defer before.Close()
+	swapTestBot(t, before.URL)
+	artProbes.Go(func() {
+		time.Sleep(50 * time.Millisecond)
+		(&Tgbot{}).resolveScreenArt()
+	})
+
+	after, askedAfter := recordingServer(t, false)
+	defer after.Close()
+	swapTestBot(t, after.URL)
+	artProbes.Wait()
+
+	if was, now := countMethod(askedBefore(), "getUserProfilePhotos"), countMethod(askedAfter(), "getUserProfilePhotos"); was != 1 || now != 0 {
+		t.Errorf("the late probe asked the old bot %d times and the new one %d times, want 1 and 0", was, now)
+	}
 }
 
 func TestScreenKeepsArtFromTheBotAvatar(t *testing.T) {
