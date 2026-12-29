@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { CSSProperties, FormEvent, KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
 
 import { why } from '../api';
 import { needsCode, signIn, TRIES, WAIT } from '../data/signin';
 import { Caret } from '../ui/caret';
+import { follow } from '../ui/follow';
 import { L, NB, useLang } from '../ui/lang';
 import { Btn, Heading, Lede } from '../ui/parts';
 import { Trace } from '../ui/trace';
@@ -26,6 +27,8 @@ export function Login({ onIn }: { onIn: () => Promise<void> }) {
   const [coded, setCoded] = useState(false);
   const [bad, setBad] = useState<() => string>();
   const [busy, setBusy] = useState(false);
+  /** A filler may send a second time before the page has even been drawn as busy. */
+  const sending = useRef(false);
   const tries = useRef(0);
   const twostep = useRef<Promise<boolean>>(undefined);
   const form = useRef<HTMLFormElement>(null);
@@ -37,16 +40,29 @@ export function Login({ onIn }: { onIn: () => Promise<void> }) {
   useEffect(() => {
     document.title = `${L('登录', 'Sign in')} · ${window.location.hostname}`;
   });
-  // A click beside the text does not take the caret away, and brings it back where it was.
   useEffect(() => {
+    // A click beside the text does not take the caret away, and brings it back where it was.
     const hold = (e: MouseEvent) => {
-      if ((e.target as Element).closest('input, button')) return;
+      const at = e.target as Element;
+      // A menu that a filler lays over the page is no part of it.
+      const ours = at.contains(form.current) || at.closest('.login');
+      if (!ours || at.closest('input, button')) return;
       e.preventDefault();
       const line = form.current?.querySelector<HTMLInputElement>('[data-at="0"] > input');
       line?.focus({ preventScroll: true });
     };
+    // Some fillers let go of the line they wrote last, and then Return belongs to nobody.
+    const enter = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Enter' && document.activeElement === document.body) {
+        form.current?.requestSubmit();
+      }
+    };
     document.addEventListener('mousedown', hold);
-    return () => document.removeEventListener('mousedown', hold);
+    document.addEventListener('keydown', enter);
+    return () => {
+      document.removeEventListener('mousedown', hold);
+      document.removeEventListener('keydown', enter);
+    };
   }, []);
 
   const say = (text?: () => string) => setBad(() => text);
@@ -54,21 +70,28 @@ export function Login({ onIn }: { onIn: () => Promise<void> }) {
   const field = (line: number) =>
     form.current?.elements.namedItem(LINES[line].name) as HTMLInputElement | null;
   const given = (line: number) => field(line)?.value ?? '';
-  const go = (line: number, column = Infinity) => {
-    const next = field(line);
-    if (!next) return;
-    next.focus({ preventScroll: true });
-    const to = Math.min(column, next.value.length);
-    next.setSelectionRange(to, to);
-  };
   const wipe = (line: number) => {
     const old = field(line);
     if (old) old.value = '';
   };
+  const take = (line: number) => {
+    // By the time the password is changed, the code is an old one.
+    if (line !== CODE) wipe(CODE);
+    setAt(line);
+  };
+  const go = (line: number, column = Infinity) => {
+    const next = field(line);
+    if (!next) return;
+    take(line);
+    next.focus({ preventScroll: true });
+    const to = Math.min(column, next.value.length);
+    next.setSelectionRange(to, to);
+  };
 
   /** One thing at a time. The line it ends on is in hand only once it can be written in again. */
   const during = async (run: () => Promise<number>) => {
-    if (busy) return;
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     say();
     let line: number | undefined;
@@ -77,6 +100,7 @@ export function Login({ onIn }: { onIn: () => Promise<void> }) {
     } catch (error) {
       say(() => why(error));
     }
+    sending.current = false;
     flushSync(() => {
       setBusy(false);
       if (line === CODE) setCoded(true);
@@ -116,12 +140,22 @@ export function Login({ onIn }: { onIn: () => Promise<void> }) {
       if (await (twostep.current ?? needsCode()).catch(needsCode)) return CODE;
       return enter(PASSWORD, () => L('用户名或密码错误', 'Incorrect username or password'));
     });
+  const gap = () => LINES.slice(0, last + 1).findIndex((_, line) => !given(line));
   /** What is still missing comes first. */
   const done = () => {
-    const gap = LINES.slice(0, last + 1).findIndex((_, line) => !given(line));
-    if (gap < 0) void send();
-    else go(gap);
+    const line = gap();
+    if (line < 0) void send();
+    else go(line);
   };
+  // A filler leaves the focus wherever it likes; what counts is where there is something to write.
+  const moved = useEffectEvent((filled: boolean) => {
+    const here = LINES.findIndex((_, line) => field(line) === document.activeElement);
+    if (here < 0 || here === at) return;
+    const missing = gap();
+    if (!filled) take(here);
+    else if (!busy) go(missing < 0 ? last : missing);
+  });
+  useEffect(() => (form.current ? follow(form.current, moved) : undefined), []);
   /** Return ends the line in hand, and the last one ends the page. */
   const next = () => {
     if (!given(at) || (at === CODE && given(CODE).length < DIGITS)) return;
@@ -178,6 +212,9 @@ export function Login({ onIn }: { onIn: () => Promise<void> }) {
         </section>
         <form
           ref={form}
+          name="login"
+          // Should a filler ever submit it past the page, the password stays out of the address.
+          method="post"
           noValidate
           style={{ '--below': last - at } as CSSProperties}
           onSubmit={(e) => {
@@ -207,11 +244,6 @@ export function Login({ onIn }: { onIn: () => Promise<void> }) {
                 readOnly={busy}
                 // eslint-disable-next-line jsx-a11y/no-autofocus
                 autoFocus={line === NAME}
-                onFocus={() => {
-                  // By the time the password is changed, the code is an old one.
-                  if (line !== CODE) wipe(CODE);
-                  setAt(line);
-                }}
                 onKeyDown={keys}
                 onInput={(e) => wrote(e, line)}
                 onAnimationStart={() => {

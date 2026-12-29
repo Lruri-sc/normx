@@ -139,6 +139,86 @@ describe('a browser that fills them in', () => {
   });
 });
 
+describe('a password filler', () => {
+  /** It takes the focus along, presses a key of its own and writes. */
+  const put = (where: HTMLInputElement, value: string) => {
+    act(() => where.focus());
+    press('x');
+    write(where, value);
+  };
+  const inHand = () => document.querySelector('[data-at="0"] > input')?.getAttribute('name');
+  const pause = (ms: number) => act(() => PromiseUtil.sleep(ms));
+
+  it('goes back to where it began: a single Return still signs in', async () => {
+    render(<Login onIn={inside} />);
+    put(field('用户名'), 'admin');
+    put(field('密码'), 'right');
+    act(() => field('用户名').focus());
+    await waitFor(() => expect([line(), inHand()]).toEqual(['password', 'password']));
+    press('Enter');
+    await waitFor(() => expect(tried).toHaveLength(1));
+  });
+
+  it('leaves nothing with the focus: Return signs in all the same', async () => {
+    render(<Login onIn={inside} />);
+    put(field('用户名'), 'admin');
+    put(field('密码'), 'right');
+    act(() => field('密码').blur());
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    await waitFor(() => expect(tried).toHaveLength(1));
+  });
+
+  it('works from a window of its own, and the page hears of the focus afterwards', async () => {
+    render(<Login onIn={inside} />);
+    put(field('用户名'), 'admin');
+    put(field('密码'), 'right');
+    act(() => field('密码').blur());
+    await pause(150);
+    act(() => field('用户名').focus());
+    await waitFor(() => expect([line(), inHand()]).toEqual(['password', 'password']));
+  });
+
+  it('goes through both lines again without moving them up and down', async () => {
+    render(<Login onIn={inside} />);
+    write(field('用户名'), 'admin');
+    press('Enter');
+    act(() => field('用户名').focus());
+    expect(inHand()).toBe('password');
+    put(field('密码'), 'right');
+    await pause(150);
+    expect([line(), inHand()]).toEqual(['password', 'password']);
+  });
+
+  it('is not at work when somebody moves on without a key or a click', async () => {
+    render(<Login onIn={inside} />);
+    put(field('用户名'), 'admin');
+    put(field('密码'), 'right');
+    await pause(150);
+    // The arrows above the keyboard of a phone, or a screen reader.
+    act(() => field('用户名').focus());
+    await pause(150);
+    expect([line(), inHand()]).toEqual(['username', 'username']);
+  });
+
+  it('is not at work when somebody deletes the password and goes on to the name', async () => {
+    render(<Login onIn={inside} />);
+    write(field('用户名'), 'admin');
+    press('Enter');
+    write(field('密码'), 'r');
+    write(field('密码'), '');
+    press('Backspace');
+    await pause(150);
+    expect([line(), inHand()]).toEqual(['username', 'username']);
+  });
+
+  it('shows a menu of its own, and that is not a click beside the text', () => {
+    render(<Login onIn={inside} />);
+    const menu = document.body.appendChild(document.createElement('div'));
+    expect(fireEvent.mouseDown(menu)).toBe(true);
+    menu.remove();
+  });
+});
+
 it('sends what the browser filled in, and lets in once', async () => {
   takes = () => true;
   render(<Login onIn={inside} />);
@@ -211,6 +291,27 @@ describe('the digits of an authenticator', () => {
     await upToDigits('right');
     document.removeEventListener('focusin', look);
     expect(writable).toEqual([true, true, true]);
+  });
+
+  it('are sent once by a filler that says twice that they are there', async () => {
+    await upToDigits('right');
+    const el = digits();
+    act(() => {
+      el.value = '246810';
+      for (const _ of [1, 2]) el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(await said()).toBe('验证失败，验证码已过期或密码错误');
+    expect(tried).toHaveLength(1);
+  });
+
+  it('stay in hand when a filler ends on the password', async () => {
+    await upToDigits('right');
+    write(digits(), '246810');
+    act(() => field('密码').focus());
+    expect(digits().value).toBe('246810');
+    await said();
+    act(() => field('密码').focus());
+    await waitFor(() => expect(line()).toBe('code'));
   });
 
   it('are asked for again after the password was changed', async () => {

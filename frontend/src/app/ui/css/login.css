@@ -79,8 +79,9 @@
   translate: 0 calc(var(--at) * var(--row));
   transition: translate var(--turn) var(--ease);
 }
-/* 还没写到的一行看不见；写过又退回来的，留在下面 */
-.login .ln[data-at='1'] > :placeholder-shown,
+/* 还没写到的一行看不见；写过又退回来的，留在下面。
+   藏的是提示字，不是输入框：填密码的软件不往看不见的框里填 */
+.login .ln[data-at='1'] > input::placeholder,
 .login .ln:is([data-at='-2'], [data-at='2']) > input {
   opacity: 0;
 }
@@ -98,6 +99,8 @@
   -webkit-text-fill-color: var(--ink);
   caret-color: transparent;
   text-overflow: ellipsis;
+  /* Bitwarden 填的时候会把输入框放大一下，这么宽的一行，字会横着跳 */
+  animation: none;
   transition:
     -webkit-text-fill-color var(--turn) var(--ease),
     opacity var(--turn) var(--ease);
@@ -105,6 +108,10 @@
 .login .ln:not([data-at='0']) > input,
 .login .ln > input::placeholder {
   -webkit-text-fill-color: var(--faint);
+}
+/* 和输入框一起淡入淡出，系统要求减少动态效果时也一起停 */
+.login .ln > input::placeholder {
+  transition: inherit;
 }
 .login .ln > [type='password'] {
   text-overflow: clip;
@@ -123,6 +130,10 @@
 }
 .login .ln > input:focus {
   outline: none;
+}
+/* Safari 填完会去选中用户名，那时手上已经是密码 */
+.login .ln:not([data-at='0']) > input::selection {
+  background: none;
 }
 .login .ln > input:placeholder-shown {
   text-indent: 10px;
@@ -159,13 +170,14 @@
   pointer-events: none;
   transition: translate 0.08s ease-out;
 }
-:focus + .caret:not(.still) {
+/* 用 ~ 不用 +：有的填充器会把自己的图标插在输入框和光标中间 */
+input:focus ~ .caret:not(.still) {
   animation: caret 1.1s ease-in-out infinite;
 }
 /* 选中文字时、登录中、不在写的那一行，都没有光标 */
 .caret.none,
-:read-only + .caret,
-:autofill:invalid + .caret,
+input:read-only ~ .caret,
+input:autofill:invalid ~ .caret,
 .ln:not([data-at='0']) > .caret {
   display: none;
 }
