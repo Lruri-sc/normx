@@ -50,7 +50,7 @@ func TestNativeFail2banLifecycle(t *testing.T) {
 				}
 			}
 			writeFail2banFixture(t, dir, "env", "XUI_DB_TYPE=postgres\nOTHER_KEY='value with spaces'\n")
-			cmd := exec.CommandContext(t.Context(), bash, "-c", driver+"\n"+tc.command)
+			cmd := exec.CommandContext(t.Context(), bash, "-c", terminalHelpers(t)+driver+"\n"+tc.command)
 			for _, e := range os.Environ() {
 				if !strings.HasPrefix(e, "XUI_") && !strings.HasPrefix(e, "NONINTERACTIVE=") && !strings.HasPrefix(e, "TEST_DIR=") {
 					cmd.Env = append(cmd.Env, e)
@@ -227,7 +227,7 @@ fail2ban-client() {
 			writeFail2banFixture(t, dir, "env", tc.env)
 			writeFail2banFixture(t, dir, "packages", "")
 			writeFail2banFixture(t, dir, "restarts", "")
-			cmd := exec.CommandContext(t.Context(), bash, "-c", driver+"\n"+tc.command)
+			cmd := exec.CommandContext(t.Context(), bash, "-c", terminalHelpers(t)+driver+"\n"+tc.command)
 			for _, e := range os.Environ() {
 				if !strings.HasPrefix(e, "XUI_") && !strings.HasPrefix(e, "TEST_DIR=") {
 					cmd.Env = append(cmd.Env, e)

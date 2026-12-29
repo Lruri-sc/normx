@@ -52,7 +52,7 @@ Data used, expiry and live speed are in one table. Filter it, sort it, or edit m
 bash <(curl -Ls https://raw.githubusercontent.com/Lruri-sc/normx/main/install.sh)
 ```
 
-Run it as root on Ubuntu, Debian, CentOS, Fedora, Arch, openSUSE, Alpine or another common Linux distribution. When it finishes, the terminal shows the panel address, username and password. After that, manage the panel with the `x-ui` command.
+Run it as root on Ubuntu, Debian, CentOS, Fedora, Arch, openSUSE, Alpine or another common Linux distribution. When it finishes, the terminal shows the panel address, username and password. After that, manage the panel with the `normx` command.
 
 To switch from 3x-ui, run the same command. Users, inbounds and settings are kept. This works from 3x-ui v3.13.0 and earlier. Back up `/etc/x-ui/x-ui.db` first.
 

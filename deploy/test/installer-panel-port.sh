@@ -21,6 +21,9 @@ load_function() {
     declare -F "$name" > /dev/null || { echo "Extracted function did not load: $1 from $script" >&2; return 1; }
 }
 
+# shellcheck disable=SC1091
+source "$repo_root/scripts/lib/terminal.sh"
+XUI_LANG=en detect_language
 load_function is_port_in_use
 load_function config_after_install
 # The original installer has no selection helpers; its integration tests still run.

@@ -166,7 +166,7 @@ ufw() {
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			cmd := exec.CommandContext(ctx, bash, "-c", driver)
+			cmd := exec.CommandContext(ctx, bash, "-c", terminalHelpers(t)+driver)
 			cmd.Stdin = strings.NewReader(tt.input)
 			cmd.Env = append(os.Environ(), "TEST_DIR="+dir)
 			output, runErr := cmd.CombinedOutput()

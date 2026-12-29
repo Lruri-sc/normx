@@ -17,7 +17,7 @@ func TestUpdateChecksServiceUnitBeforeInstallingPackages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const entry = "\necho -e \"${green}Running...${plain}\"\n"
+	const entry = "\nmsg \"${green}Running...${plain}\" "
 	_, body, ok := strings.Cut(string(source), entry)
 	if !ok {
 		t.Fatal("update.sh: missing entry point")
@@ -71,7 +71,7 @@ update_x-ui() { echo "update started"; }
 			}
 			ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 			defer cancel()
-			cmd := exec.CommandContext(ctx, bash, "-c", driver)
+			cmd := exec.CommandContext(ctx, bash, "-c", terminalHelpers(t)+driver)
 			cmd.Env = append(filterEnv(os.Environ(), "XUI_", "TEST_"),
 				"TEST_ROOT="+dir, "TEST_RELEASE="+tc.release, "XUI_IN_DOCKER="+tc.inDocker)
 			out, err := cmd.CombinedOutput()
@@ -121,7 +121,7 @@ curl() { printf 'echo "script ran"\n'; }
 				t.Run(tc.name, func(t *testing.T) {
 					ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 					defer cancel()
-					cmd := exec.CommandContext(ctx, bash, "-c", driver)
+					cmd := exec.CommandContext(ctx, bash, "-c", terminalHelpers(t)+driver)
 					cmd.Stdin = strings.NewReader("2.4.0\n")
 					cmd.Env = append(filterEnv(os.Environ(), "XUI_"), "XUI_IN_DOCKER="+tc.inDocker)
 					out, err := cmd.CombinedOutput()

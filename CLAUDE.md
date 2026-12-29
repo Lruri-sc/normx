@@ -2,7 +2,8 @@
 
 Operational guide for AI agents working in this repo. Normx is a modified 3x-ui
 with its own interface; the Go module path, the `x-ui` command, `/etc/x-ui` and
-the `XUI_*` variables keep their names, so do not rename them. Long-form human
+the `XUI_*` variables keep their names, so do not rename them. `normx` is a link
+to the same `x-ui` command and is the name shown to users. Long-form human
 docs: `CONTRIBUTING.md` (setup, testing philosophy) and `frontend/README.md`.
 Read those before large changes. This file is the short, must-follow version.
 For a deep navigation map (request lifecycle, cron-job table, symptom → file
@@ -121,6 +122,11 @@ file locations when it can answer in one hop.
   `cd docs && pnpm gen:api` to refresh the MDX under
   `docs/content/docs/en/reference/api/`. The `codegen` job and `make verify`
   fail on a stale copy, and `docs-ci.yml` fails on stale MDX.
+- Shell messages are `msg "English" "中文"` pairs (`L`, `LOGI`, `LOGE` take the same
+  two halves); `TestEveryMessageHasBothLanguages` fails on a missing half. Shared
+  helpers live in `scripts/lib/`: edit there, then run
+  `bash scripts/sync-shell-helpers.sh`. The panel's CLI output stays English, since
+  the scripts match it; `panel_words` translates it for the screen.
 - Interface strings are `[Chinese, English]` pairs in the frontend source, never
   JSON keys. A key the Go side needs goes in EVERY locale JSON in
   `internal/web/translation/` (14 files) in the SAME commit:

@@ -2,6 +2,7 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+export XUI_LANG=en
 source /dev/stdin < <(awk '/^# check root/ { exit } { print }' "$ROOT/x-ui.sh")
 TEMP=$(mktemp -d)
 trap 'rm -rf "$TEMP"' EXIT

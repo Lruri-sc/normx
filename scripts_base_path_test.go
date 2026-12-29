@@ -188,9 +188,10 @@ fail2ban_mode=install
 		body := scriptFunction(t, script, parent)
 		startCall := function
 		if script == "update.sh" {
-			startCall = `echo -e "${green}Migrating database...${plain}"`
+			startCall = `msg "${green}Migrating database...${plain}"`
 			driver += scriptFunction(t, script, "_fail")
 		}
+		driver += scriptFunction(t, script, "show_usage")
 		start := strings.Index(body, "\n    "+startCall)
 		if start < 0 {
 			t.Fatalf("%s: missing configuration call in %s", script, parent)
@@ -202,7 +203,7 @@ fail2ban_mode=install
 	// A prompt that never ends must fail the test, not hold the run until go test gives up.
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bash, "-c", driver)
+	cmd := exec.CommandContext(ctx, bash, "-c", terminalHelpers(t)+driver)
 	cmd.WaitDelay = time.Second
 	cmd.Dir = dir
 	for _, value := range os.Environ() {
@@ -265,7 +266,7 @@ func TestPromptServerIPv4(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 			defer cancel()
-			cmd := exec.CommandContext(ctx, bash, "-c", driver)
+			cmd := exec.CommandContext(ctx, bash, "-c", terminalHelpers(t)+driver)
 			cmd.WaitDelay = time.Second
 			cmd.Stdin = strings.NewReader(tc.input)
 			out, err := cmd.Output()
@@ -502,6 +503,7 @@ fake_curl() {
 }
 `
 			driver += scriptFunction(t, "update.sh", "_fail") + scriptFunction(t, "update.sh", "_install_xui_service_unit") +
+				scriptFunction(t, "update.sh", "show_usage") +
 				scriptFunction(t, "update.sh", "is_nonempty_regular_file") +
 				scriptFunction(t, "update.sh", "is_legacy_checksum_tag") +
 				scriptFunction(t, "update.sh", "verify_release_checksum") +
@@ -521,7 +523,7 @@ fake_curl() {
 
 			run := func(failMigration string) (string, error) {
 				t.Helper()
-				cmd := exec.Command(bash, "-c", driver)
+				cmd := exec.Command(bash, "-c", terminalHelpers(t)+driver)
 				cmd.Dir = dir
 				cmd.Env = append(filterEnv(os.Environ(), "XUI_", "TEST_"), "TEST_ROOT="+dir, "TEST_DISTRO="+distro.name, "TEST_FAIL_MIGRATION="+failMigration)
 				out, err := cmd.CombinedOutput()

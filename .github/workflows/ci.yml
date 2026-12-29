@@ -16,8 +16,9 @@ on:
       - "scripts/test/postgres-maintenance-systemd.sh"
       - ".github/workflows/ci.yml"
       - "x-ui.sh"
-      - "scripts/lib/ip-ssl.sh"
-      - "scripts/sync-ip-ssl-helpers.sh"
+      - "update.sh"
+      - "scripts/lib/**"
+      - "scripts/sync-shell-helpers.sh"
       - "scripts/test/**"
       - "scripts/mutation_buckets.py"
       - "scripts/report_guard.py"
@@ -40,8 +41,9 @@ on:
       - "scripts/test/postgres-maintenance-systemd.sh"
       - ".github/workflows/ci.yml"
       - "x-ui.sh"
-      - "scripts/lib/ip-ssl.sh"
-      - "scripts/sync-ip-ssl-helpers.sh"
+      - "update.sh"
+      - "scripts/lib/**"
+      - "scripts/sync-shell-helpers.sh"
       - "scripts/test/**"
       - "scripts/mutation_buckets.py"
       - "scripts/report_guard.py"
@@ -1454,15 +1456,16 @@ jobs:
         run: |
           shellcheck --severity=style DockerInit.sh DockerEntrypoint.sh deploy/test/smoke-noninteractive.sh deploy/test/installer-panel-port.sh
           shellcheck --severity=error install.sh update.sh x-ui.sh
-          shellcheck --severity=style -e SC1091 scripts/lib/ip-ssl.sh scripts/sync-ip-ssl-helpers.sh scripts/test/ip-ssl-*.sh scripts/install-postgres-maintenance.sh scripts/test/postgres-maintenance-systemd.sh scripts/test/postgres-maintenance-menu-test.sh
+          shellcheck --severity=style -e SC1091 scripts/lib/*.sh scripts/sync-shell-helpers.sh scripts/test/ip-ssl-*.sh scripts/install-postgres-maintenance.sh scripts/test/postgres-maintenance-systemd.sh scripts/test/postgres-maintenance-menu-test.sh
       - name: IP certificate and PostgreSQL maintenance shell regressions
         run: |
           bash -n install.sh
+          bash -n update.sh
           bash -n x-ui.sh
           bash -n scripts/install-postgres-maintenance.sh
           bash -n scripts/test/postgres-maintenance-systemd.sh
           bash scripts/test/postgres-maintenance-menu-test.sh
-          bash scripts/sync-ip-ssl-helpers.sh --check
+          bash scripts/sync-shell-helpers.sh --check
           bash scripts/test/ip-ssl-test.sh
           bash scripts/test/ip-ssl-entrypoint-test.sh
           IP_SSL_LINUX_TEST=1 bash scripts/test/ip-ssl-listener-test.sh

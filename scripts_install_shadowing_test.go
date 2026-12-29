@@ -66,7 +66,7 @@ func runInstallerDriver(t *testing.T, bash, driver, stdin, dir string, env []str
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bash, "-c", driver)
+	cmd := exec.CommandContext(ctx, bash, "-c", terminalHelpers(t)+driver)
 	cmd.Dir = dir
 	cmd.Stdin = strings.NewReader(stdin)
 	cmd.Env = env

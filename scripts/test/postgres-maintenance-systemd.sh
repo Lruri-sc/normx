@@ -22,6 +22,7 @@ pg_createdb() {
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(cd -- "$SCRIPT_DIR/../.." && pwd)
+export XUI_LANG=en
 STATE_DIR=/etc/3x-ui/postgres-maintenance
 PREFIX=xui_maint_systemd
 ROLE=${PREFIX}_role

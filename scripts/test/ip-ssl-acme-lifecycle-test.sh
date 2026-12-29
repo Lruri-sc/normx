@@ -3,7 +3,10 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 # shellcheck disable=SC1091
+source "$ROOT/scripts/lib/terminal.sh"
+# shellcheck disable=SC1091
 source "$ROOT/scripts/lib/ip-ssl.sh"
+XUI_LANG=en detect_language
 
 test_acme() (
     source_file="$1"

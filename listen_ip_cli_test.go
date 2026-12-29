@@ -178,7 +178,7 @@ func runListenScript(t *testing.T, body, input, mode, current string) listenScri
 	if err := os.WriteFile(filepath.Join(cliDir, "x-ui"), []byte(fakeMenuCLI), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(bash, "-c", `set -u
+	cmd := exec.Command(bash, "-c", terminalHelpers(t)+`set -u
 red= green= yellow= blue= plain=
 xui_folder=$TEST_LISTEN_CLI
 curl() { printf '203.0.113.7\n200'; }

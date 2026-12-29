@@ -185,7 +185,7 @@ gen_random_string() {
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			cmd := exec.CommandContext(ctx, bash, "-c", driver)
+			cmd := exec.CommandContext(ctx, bash, "-c", terminalHelpers(t)+driver)
 			cmd.Stdin = strings.NewReader(tt.input)
 			cmd.Env = append(os.Environ(), "TEST_MENU_DIR="+dir, "TEST_MENU_CLI_DIR="+cliDir, "TEST_MENU_READ_MODE="+tt.readMode, "TEST_MENU_UPDATE_MODE="+tt.updateMode, "TEST_MENU_RANDOM_MODE="+tt.randomMode)
 			randomValue := tt.randomValue

@@ -4,6 +4,7 @@ set -euo pipefail
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(cd -- "$SCRIPT_DIR/../.." && pwd)
+export XUI_LANG=en
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
@@ -57,6 +58,8 @@ run_menu_func() {
     LOGI() { printf "INFO: %s\n" "$*"; }
     LOGE() { printf "ERR: %s\n" "$*" >&2; }
     confirm() { [[ "'"$answer"'" == "y" ]]; }
+    source "'"$REPO_ROOT"'/scripts/lib/terminal.sh"
+    detect_language
     xui_folder="'"$stub_dir"'"
     source "'"$func_file"'"
     # Override EUID check cleanly only when test runs unprivileged.

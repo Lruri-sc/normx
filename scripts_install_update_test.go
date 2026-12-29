@@ -135,7 +135,7 @@ verify_release_checksum "https://example.invalid/x-ui-linux-amd64.tar.gz" "$TEST
 `
 					ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 					defer cancel()
-					cmd := exec.CommandContext(ctx, bash, "-c", driver)
+					cmd := exec.CommandContext(ctx, bash, "-c", terminalHelpers(t)+driver)
 					cmd.Env = append(filterEnv(os.Environ(), "XUI_", "TEST_"),
 						"TEST_ASSET="+asset, "TEST_TAG="+tc.tag, "TEST_CODE="+tc.httpCode, "TEST_CURL_RC="+tc.curlRC,
 					)
@@ -178,6 +178,7 @@ func TestUpdateStagesArchiveAndEnforcesChecksumPolicy(t *testing.T) {
 		scriptFunction(t, "update.sh", "verify_release_checksum") +
 		scriptFunction(t, "update.sh", "_report_update_exit") +
 		scriptFunction(t, "update.sh", "_write_update_status") +
+		scriptFunction(t, "update.sh", "show_usage") +
 		strings.NewReplacer(
 			"/etc/init.d/x-ui", "$TEST_ROOT/init.d/x-ui",
 			"/.dockerenv", "$TEST_ROOT/.dockerenv",
@@ -247,7 +248,7 @@ func TestUpdateStagesArchiveAndEnforcesChecksumPolicy(t *testing.T) {
 		},
 		{
 			name: "interrupted archive download cleans stage", tag: "v3.8.0", mode: "interrupted",
-			wantFail: true, wantMsg: "Downloading new x-ui", wantOldBin: true,
+			wantFail: true, wantMsg: "Downloading new Normx", wantOldBin: true,
 		},
 		{
 			name: "v3.8.0 HTTP 404 checksum fails closed",
@@ -262,17 +263,17 @@ func TestUpdateStagesArchiveAndEnforcesChecksumPolicy(t *testing.T) {
 		{
 			name: "latest tag is read from a compact API response (#7755)",
 			tag:  "", mode: "compact_tag",
-			wantMsg: "Got x-ui latest version: v3.8.0,", wantStopped: true,
+			wantMsg: "Got Normx latest version: v3.8.0,", wantStopped: true,
 		},
 		{
 			name: "latest tag is read from a pretty API response",
 			tag:  "", mode: "pretty_tag",
-			wantMsg: "Got x-ui latest version: v3.8.0,", wantStopped: true,
+			wantMsg: "Got Normx latest version: v3.8.0,", wantStopped: true,
 		},
 		{
 			name: "latest tag that is not a version fails before download",
 			tag:  "", mode: "bad_tag",
-			wantFail: true, wantMsg: "unexpected x-ui version: ../v3.8.0", wantOldBin: true,
+			wantFail: true, wantMsg: "unexpected Normx version: ../v3.8.0", wantOldBin: true,
 		},
 		{
 			name: "v3.7.0 HTTP 404 checksum warns and updates",
@@ -517,7 +518,7 @@ fi
 
 			ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 			defer cancel()
-			cmd := exec.CommandContext(ctx, bash, "-c", driver)
+			cmd := exec.CommandContext(ctx, bash, "-c", terminalHelpers(t)+driver)
 			cmd.Dir = dir
 			cmd.Env = append(filterEnv(os.Environ(), "XUI_", "TEST_"),
 				"TEST_ROOT="+dir, "TEST_MODE="+tc.mode, "TEST_TAR="+tc.tarImpl, "XUI_UPDATE_TAG="+tc.tag,
@@ -541,6 +542,9 @@ fi
 				if !errors.As(err, &exit) || exit.ExitCode() != 143 {
 					t.Fatalf("interrupted updater exit = %v, want 143", err)
 				}
+			}
+			if !tc.wantFail {
+				requireNormxCommand(t, dir)
 			}
 			if !strings.Contains(status, `"runId":"17","state":"`+wantState+`","exitCode":`+wantCode+",") {
 				t.Errorf("wrong update status: %s", status)
@@ -668,7 +672,7 @@ printf '%s\n' "$xui_folder" "${curl_cmd[@]}"
 		if err := os.WriteFile(filepath.Join(dir, "panel-env"), []byte("XUI_MAIN_FOLDER=\"$TEST_ROOT/new///\"\nXUI_UPDATE_PROXY="+proxy+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		cmd := exec.Command(bash, "-c", driver)
+		cmd := exec.Command(bash, "-c", terminalHelpers(t)+driver)
 		cmd.Env = append(filterEnv(os.Environ(), "XUI_", "TEST_"), "TEST_ROOT="+dir)
 		out, err := cmd.CombinedOutput()
 		want := filepath.Join(dir, "new") + "\n/fake/curl\n"
@@ -731,6 +735,7 @@ func TestInstallStagesArchiveBeforeRemovingExisting(t *testing.T) {
 		scriptFunction(t, "install.sh", "normalize_xui_folder") +
 		scriptFunction(t, "install.sh", "is_nonempty_regular_file") +
 		scriptFunction(t, "install.sh", "_cleanup_install_exit") +
+		scriptFunction(t, "install.sh", "show_usage") +
 		strings.NewReplacer(
 			"/usr/bin/x-ui", "$TEST_ROOT/bin/x-ui",
 			"/var/log/x-ui", "$TEST_ROOT/log",
@@ -765,8 +770,8 @@ func TestInstallStagesArchiveBeforeRemovingExisting(t *testing.T) {
 		{name: "rolling release with valid checksum installs", mode: "rolling", wantMsg: "Checksum verified:", wantStart: true},
 		{name: "linked bin directory custom files are preserved", mode: "linked_bin", wantMsg: "Restored custom file", wantStart: true},
 		{name: "panel started by certificate setup stops before its database migrates", mode: "panel_started", wantMsg: "installation finished", wantStart: true},
-		{name: "invalid redirect tag fails before download", mode: "bad_tag_redirect", wantMsg: "unexpected x-ui version: ../v3.8.0", preStop: true},
-		{name: "invalid API tag fails before download", mode: "bad_tag_api", wantMsg: "unexpected x-ui version: ../v3.8.0", preStop: true},
+		{name: "invalid redirect tag fails before download", mode: "bad_tag_redirect", wantMsg: "unexpected Normx version: ../v3.8.0", preStop: true},
+		{name: "invalid API tag fails before download", mode: "bad_tag_api", wantMsg: "unexpected Normx version: ../v3.8.0", preStop: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := realTempDir(t)
@@ -923,13 +928,16 @@ esac
 
 			ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 			defer cancel()
-			cmd := exec.CommandContext(ctx, bash, "-c", driver)
+			cmd := exec.CommandContext(ctx, bash, "-c", terminalHelpers(t)+driver)
 			cmd.Dir = dir
 			cmd.Env = append(filterEnv(os.Environ(), "XUI_", "TEST_"), "TEST_ROOT="+dir, "TEST_MODE="+tc.mode)
 			out, err := runStagingScript(t, cmd, dir, tc.mode == "interrupted")
 			installs := tc.mode == "legacy" || tc.mode == "linked_bin" || tc.mode == "rolling" || tc.mode == "panel_started"
 			if (err == nil) != installs || !strings.Contains(string(out), tc.wantMsg) {
 				t.Fatalf("unexpected result, want message %q, got err=%v\n%s", tc.wantMsg, err, out)
+			}
+			if err == nil {
+				requireNormxCommand(t, dir)
 			}
 			if tc.mode == "interrupted" {
 				var exit *exec.ExitError
@@ -1029,7 +1037,7 @@ func TestResolveLatestTagFallsBackToCompactAPIResponse(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 			defer cancel()
-			cmd := exec.CommandContext(ctx, bash, "-c", driver)
+			cmd := exec.CommandContext(ctx, bash, "-c", terminalHelpers(t)+driver)
 			cmd.Env = append(filterEnv(os.Environ(), "XUI_", "TEST_"), "TEST_API_BODY="+tc.apiBody)
 			out, err := cmd.CombinedOutput()
 			if err != nil || string(out) != tc.want {
@@ -1047,7 +1055,7 @@ func TestResolveLatestTagFallsBackToCompactAPIResponse(t *testing.T) {
 ` + fn + `printf '%s' "$(resolve_latest_tag)"` + "\n"
 		ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, bash, "-c", driver)
+		cmd := exec.CommandContext(ctx, bash, "-c", terminalHelpers(t)+driver)
 		cmd.Env = append(filterEnv(os.Environ(), "XUI_", "TEST_"),
 			"TEST_REDIRECT_URL=https://github.com/Lruri-sc/normx/releases/tag/v3.13.0")
 		out, err := cmd.CombinedOutput()
@@ -1066,7 +1074,7 @@ curl() { printf ':\n'; }
 
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bash, "-c", driver)
+	cmd := exec.CommandContext(ctx, bash, "-c", terminalHelpers(t)+driver)
 	cmd.Stdin = strings.NewReader("2.4.0; touch \"$TEST_ROOT/pwned\"\n")
 	cmd.Env = append(filterEnv(os.Environ(), "TEST_"), "TEST_ROOT="+dir)
 	out, err := cmd.CombinedOutput()
@@ -1107,7 +1115,7 @@ LOGE() { printf '%s\n' "$*"; }
 
 			ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 			defer cancel()
-			cmd := exec.CommandContext(ctx, bash, "-c", driver)
+			cmd := exec.CommandContext(ctx, bash, "-c", terminalHelpers(t)+driver)
 			cmd.Stdin = strings.NewReader("2\n" + tc.domain + "\n0\n")
 			cmd.Env = append(filterEnv(os.Environ(), "TEST_"), "TEST_ROOT="+dir, "HOME="+dir)
 			out, err := cmd.CombinedOutput()

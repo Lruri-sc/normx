@@ -7,7 +7,7 @@ It never requests a certificate from a CA or executes the complete installer.
 ```bash
 bash -n install.sh
 bash -n x-ui.sh
-bash scripts/sync-ip-ssl-helpers.sh --check
+bash scripts/sync-shell-helpers.sh --check
 bash scripts/test/ip-ssl-test.sh
 bash scripts/test/ip-ssl-entrypoint-test.sh
 IP_SSL_LINUX_TEST=1 bash scripts/test/ip-ssl-listener-test.sh
@@ -53,6 +53,6 @@ Loopback success does not establish public reachability. Real CA validation,
 external port 80 forwarding, provider firewalls, and scheduled cron execution on
 a deployed server require separate deployment testing.
 
-After editing `scripts/lib/ip-ssl.sh`, run
-`bash scripts/sync-ip-ssl-helpers.sh` to refresh both standalone scripts. CI checks
-that the embedded helpers match the canonical source.
+After editing a file in `scripts/lib/`, run `bash scripts/sync-shell-helpers.sh` to
+refresh the standalone scripts that embed it. CI checks that the embedded helpers
+match the canonical source.

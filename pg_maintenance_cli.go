@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"os/exec"
@@ -583,38 +584,43 @@ func runPostgresMaintenanceStatus(args []string) {
 		fmt.Printf("preflight_guidance=%s\n", strings.ReplaceAll(st.PreflightGuidance, "\n", " "))
 		return
 	}
-	fmt.Printf("Backend: %s\n", st.Backend)
-	fmt.Printf("Host supported: %t\n", st.HostSupported)
-	fmt.Printf("Enrolled: %t (matches DB: %t, matches active clients table: %t, healthy: %t)\n",
+	writeMaintenanceStatus(os.Stdout, st)
+}
+
+// The installer translates these lines for the screen; print_panel_status holds the Chinese.
+func writeMaintenanceStatus(w io.Writer, st pgmaintenance.HostStatus) {
+	fmt.Fprintf(w, "Backend: %s\n", st.Backend)
+	fmt.Fprintf(w, "Host supported: %t\n", st.HostSupported)
+	fmt.Fprintf(w, "Enrolled: %t (matches DB: %t, matches active clients table: %t, healthy: %t)\n",
 		st.Enrolled, st.EnrolledMatchesDB, st.EnrolledMatchesPanel, st.EnrollmentHealthy)
 	if st.Enrolled {
-		fmt.Printf("Enrolled target: database=%s port=%d pg_repack=%s pgstattuple=%s\n",
+		fmt.Fprintf(w, "Enrolled target: database=%s port=%d pg_repack=%s pgstattuple=%s\n",
 			st.EnrolledDatabase, st.EnrolledPort, st.PgRepackVersion, st.PgstattupleVersion)
 	}
-	fmt.Printf("Panel setting enabled: %t (schedule: %s server-local)\n", st.SettingEnabled, st.ScheduleTime)
-	fmt.Printf("Panel readiness status: %s\n", st.PanelStatus)
-	fmt.Printf("Verified runner observation fresh: %t", st.RunnerObservedFresh)
+	fmt.Fprintf(w, "Panel setting enabled: %t (schedule: %s server-local)\n", st.SettingEnabled, st.ScheduleTime)
+	fmt.Fprintf(w, "Panel readiness status: %s\n", st.PanelStatus)
+	fmt.Fprintf(w, "Verified runner observation fresh: %t", st.RunnerObservedFresh)
 	if st.LastObservedUTC != "" {
-		fmt.Printf(" (last observed: %s)", st.LastObservedUTC)
+		fmt.Fprintf(w, " (last observed: %s)", st.LastObservedUTC)
 	}
-	fmt.Println()
+	fmt.Fprintln(w)
 	if st.LastOutcome != "" {
-		fmt.Printf("Last runner outcome: %s", st.LastOutcome)
+		fmt.Fprintf(w, "Last runner outcome: %s", st.LastOutcome)
 		if st.LastReason != "" {
-			fmt.Printf(" (%s)", st.LastReason)
+			fmt.Fprintf(w, " (%s)", st.LastReason)
 		}
-		fmt.Println()
+		fmt.Fprintln(w)
 	}
 	if st.LastSuccessUTC != "" {
-		fmt.Printf("Last verified compaction: %s\n", st.LastSuccessUTC)
+		fmt.Fprintf(w, "Last verified compaction: %s\n", st.LastSuccessUTC)
 	}
 	if st.MarkerState != "absent" || st.RecoveryRequired {
-		fmt.Printf("Recovery required: %t (marker: %s)\n", st.RecoveryRequired, st.MarkerState)
+		fmt.Fprintf(w, "Recovery required: %t (marker: %s)\n", st.RecoveryRequired, st.MarkerState)
 	}
 	if !st.PreflightOK && st.PreflightReason != "" {
-		fmt.Printf("Preflight issue: %s\n", st.PreflightReason)
+		fmt.Fprintf(w, "Preflight issue: %s\n", st.PreflightReason)
 		if st.PreflightGuidance != "" {
-			fmt.Printf("Guidance: %s\n", st.PreflightGuidance)
+			fmt.Fprintf(w, "Guidance: %s\n", st.PreflightGuidance)
 		}
 	}
 }

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+source "$ROOT/scripts/lib/terminal.sh"
 source "$ROOT/scripts/lib/ip-ssl.sh"
+XUI_LANG=en detect_language
 TEMP=$(mktemp -d)
 trap 'rm -rf "$TEMP"' EXIT
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }

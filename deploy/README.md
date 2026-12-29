@@ -26,7 +26,8 @@ secure random / default):
 `XUI_ACME_EMAIL`, `XUI_ACME_HTTP_PORT` (ACME HTTP-01 listener port, default `80`),
 `XUI_SSL_IPV6` (explicit public IPv6 literal to add to an `ip`-mode cert),
 `XUI_SERVER_IP` (fallback IP for the displayed access URL when auto-detection fails),
-`XUI_DB_TYPE` (`sqlite`|`postgres`), `XUI_DB_DSN`.
+`XUI_DB_TYPE` (`sqlite`|`postgres`), `XUI_DB_DSN`,
+`XUI_LANG` (`zh`|`en`, default `zh`; the language of the scripts and the menu).
 
 The resulting credentials are written to `/etc/x-ui/install-result.env` (mode 600).
 
