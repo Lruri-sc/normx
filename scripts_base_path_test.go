@@ -375,7 +375,7 @@ func TestScriptConfigReadFailureKeepsServiceSetup(t *testing.T) {
 			}
 			wantLifecycle, wantServices := "migrate\nfail2ban\nunit\n", "daemon-reload\nenable x-ui\nstart x-ui\n"
 			if script == "install.sh" {
-				wantServices = "daemon-reload\nenable x-ui\nrestart x-ui\n"
+				wantServices = "stop x-ui\ndaemon-reload\nenable x-ui\nrestart x-ui\n"
 			}
 			for name, want := range map[string]string{
 				"path": "/a/", "username": "admin", "password": "admin", "writes": "",
@@ -398,7 +398,7 @@ func TestInstallerSSLFailureKeepsServiceSetup(t *testing.T) {
 		t.Fatalf("SSL setup was not attempted: %v\n%s", err, out)
 	}
 	for name, want := range map[string]string{
-		"lifecycle": "ssl\nmigrate\nfail2ban\nunit\n", "restarts": "daemon-reload\nenable x-ui\nrestart x-ui\n",
+		"lifecycle": "ssl\nmigrate\nfail2ban\nunit\n", "restarts": "stop x-ui\ndaemon-reload\nenable x-ui\nrestart x-ui\n",
 	} {
 		if actual := readScriptState(t, dir, name); actual != want {
 			t.Errorf("%s after a failed certificate = %q, want %q: the panel must still be installed and started", name, actual, want)
@@ -425,8 +425,8 @@ func TestInstallMigrationFailurePreventsServiceStart(t *testing.T) {
 	if err == nil || !strings.Contains(out, "Database migration failed") {
 		t.Fatalf("migration failure should abort the update: %v\n%s", err, out)
 	}
-	if got := readScriptState(t, dir, "restarts"); got != "" {
-		t.Fatalf("service started after a failed migration: %q", got)
+	if got := readScriptState(t, dir, "restarts"); got != "stop x-ui\n" {
+		t.Fatalf("service calls around a failed migration = %q, want only the stop before it", got)
 	}
 	if got := readScriptState(t, dir, "lifecycle"); got != "migrate\n" {
 		t.Fatalf("lifecycle after failed migration: %q", got)

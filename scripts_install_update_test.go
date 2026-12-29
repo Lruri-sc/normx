@@ -764,6 +764,7 @@ func TestInstallStagesArchiveBeforeRemovingExisting(t *testing.T) {
 		{name: "legacy archive need not bundle the separately downloaded CLI", mode: "legacy", wantMsg: "pre-v3.8.0", wantStart: true},
 		{name: "rolling release with valid checksum installs", mode: "rolling", wantMsg: "Checksum verified:", wantStart: true},
 		{name: "linked bin directory custom files are preserved", mode: "linked_bin", wantMsg: "Restored custom file", wantStart: true},
+		{name: "panel started by certificate setup stops before its database migrates", mode: "panel_started", wantMsg: "installation finished", wantStart: true},
 		{name: "invalid redirect tag fails before download", mode: "bad_tag_redirect", wantMsg: "unexpected x-ui version: ../v3.8.0", preStop: true},
 		{name: "invalid API tag fails before download", mode: "bad_tag_api", wantMsg: "unexpected x-ui version: ../v3.8.0", preStop: true},
 	} {
@@ -778,7 +779,7 @@ func TestInstallStagesArchiveBeforeRemovingExisting(t *testing.T) {
 				"x-ui/x-ui":                 "existing-binary",
 				"x-ui/bin/custom.dat":       "custom-geodata",
 				"empty/x-ui/README.md":      "no binary\n",
-				"release/x-ui/x-ui":         "#!/bin/bash\nexit 0\n",
+				"release/x-ui/x-ui":         "#!/bin/bash\n[[ $1 != migrate || ! -e $TEST_ROOT/running ]]\n",
 				"release/x-ui/x-ui.service": "new unit\n",
 				"systemd/x-ui.service":      "old unit\n",
 				"events":                    "",
@@ -842,8 +843,12 @@ arch() { printf 'amd64\n'; }
 systemctl() {
     printf 'systemctl %s\n' "$*" >> "$TEST_ROOT/events"
     if [[ "$TEST_MODE" == inactive_backup_failure && "$1" == is-active ]]; then return 1; fi
+    case "$1" in
+        start | restart) : > "$TEST_ROOT/running" ;;
+        stop) command rm -f "$TEST_ROOT/running" ;;
+    esac
 }
-config_after_install() { :; }
+config_after_install() { [[ "$TEST_MODE" != panel_started ]] || systemctl restart x-ui; }
 setup_fail2ban() { :; }
 pkill() { :; }
 chown() { :; }
@@ -922,7 +927,8 @@ esac
 			cmd.Dir = dir
 			cmd.Env = append(filterEnv(os.Environ(), "XUI_", "TEST_"), "TEST_ROOT="+dir, "TEST_MODE="+tc.mode)
 			out, err := runStagingScript(t, cmd, dir, tc.mode == "interrupted")
-			if (err == nil) != (tc.mode == "legacy" || tc.mode == "linked_bin" || tc.mode == "rolling") || !strings.Contains(string(out), tc.wantMsg) {
+			installs := tc.mode == "legacy" || tc.mode == "linked_bin" || tc.mode == "rolling" || tc.mode == "panel_started"
+			if (err == nil) != installs || !strings.Contains(string(out), tc.wantMsg) {
 				t.Fatalf("unexpected result, want message %q, got err=%v\n%s", tc.wantMsg, err, out)
 			}
 			if tc.mode == "interrupted" {

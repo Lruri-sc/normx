@@ -2688,6 +2688,12 @@ install_x-ui() {
         echo -e "${red}ERROR: The panel could not be restricted to 127.0.0.1; stopping installation.${plain}" >&2
         exit 1
     }
+    # Certificate setup may have started the panel, and a running panel keeps its database locked.
+    if [[ $release == "alpine" ]]; then
+        rc-service x-ui stop > /dev/null 2>&1
+    else
+        systemctl stop x-ui > /dev/null 2>&1
+    fi
     if ! "${xui_folder}/x-ui" migrate; then
         echo -e "${red}ERROR: Database migration failed; stopping installation.${plain}" >&2
         exit 1
