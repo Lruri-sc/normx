@@ -89,7 +89,7 @@ The changes began in December 2026, starting from 3x-ui `c248b184`, which is lat
 - Installs and updates come from this repository
 - Sponsor content is removed
 
-The command, service and folders are still called `x-ui`.
+The service and folders are still called `x-ui`, and the `x-ui` command still works.
 
 ## License
 
