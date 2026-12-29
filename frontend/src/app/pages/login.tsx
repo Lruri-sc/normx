@@ -66,16 +66,25 @@ export function Login({ onIn }: { onIn: () => Promise<void> }) {
     if (old) old.value = '';
   };
 
-  const during = async (run: () => Promise<void>) => {
+  /** One thing at a time. The line it ends on is in hand only once it can be written in again. */
+  const during = async (run: () => Promise<number>) => {
     if (busy) return;
     setBusy(true);
     say();
+    let line: number | undefined;
     try {
-      await run();
+      line = await run();
     } catch (error) {
       say(() => why(error));
     }
-    setBusy(false);
+    flushSync(() => {
+      setBusy(false);
+      if (line === CODE) setCoded(true);
+    });
+    if (line === undefined) return;
+    // Seen below first, or a new line would be there at once instead of moving up.
+    form.current?.getBoundingClientRect();
+    go(line);
   };
   const enter = async (line: number, no: () => string) => {
     if (await signIn(given(NAME), given(PASSWORD), given(CODE))) {
@@ -94,23 +103,18 @@ export function Login({ onIn }: { onIn: () => Promise<void> }) {
             ),
     );
     wipe(line);
-    return go(line);
+    return line;
   };
   const last = coded ? CODE : PASSWORD;
   const send = () =>
     during(async () => {
       if (coded) {
-        await enter(CODE, () =>
+        return enter(CODE, () =>
           L('验证失败，验证码已过期或密码错误', 'Expired code or incorrect password'),
         );
-      } else if (await (twostep.current ?? needsCode()).catch(needsCode)) {
-        flushSync(() => setCoded(true));
-        // Seen below first, or it would be there at once instead of moving up.
-        form.current?.getBoundingClientRect();
-        go(CODE);
-      } else {
-        await enter(PASSWORD, () => L('用户名或密码错误', 'Incorrect username or password'));
       }
+      if (await (twostep.current ?? needsCode()).catch(needsCode)) return CODE;
+      return enter(PASSWORD, () => L('用户名或密码错误', 'Incorrect username or password'));
     });
   /** What is still missing comes first. */
   const done = () => {

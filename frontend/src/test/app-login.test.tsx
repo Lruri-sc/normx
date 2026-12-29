@@ -203,6 +203,16 @@ describe('the digits of an authenticator', () => {
     ]);
   });
 
+  // A line that has the caret but takes no keys loses them, and a phone puts its keyboard away.
+  it('can be written from the moment the caret is there', async () => {
+    const writable: boolean[] = [];
+    const look = ({ target }: Event) => writable.push(!(target as HTMLInputElement).readOnly);
+    document.addEventListener('focusin', look);
+    await upToDigits('right');
+    document.removeEventListener('focusin', look);
+    expect(writable).toEqual([true, true, true]);
+  });
+
   it('are asked for again after the password was changed', async () => {
     await upToDigits('wrong');
     write(digits(), '111');
