@@ -1,12 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- The door of the settings page in ink, which thins out at the feet as the groove gets shallow. -->
   <style>
-    path { fill: none; stroke: #1d1d1f; stroke-width: 4 }
-    circle { fill: #0066cc }
+    stop { stop-color: #1d1d1f }
     @media (prefers-color-scheme: dark) {
-      path { stroke: #f5f5f7 }
-      circle { fill: #2997ff }
+      stop { stop-color: #f5f5f7 }
     }
   </style>
-  <path d="M16 4A12 12 0 1 0 28 16"/>
-  <circle cx="24.5" cy="7.5" r="3.5"/>
+  <linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="0" y1="4.99" x2="0" y2="31.72">
+    <stop offset="0"/>
+    <stop offset="0.213" stop-opacity="0.99"/>
+    <stop offset="0.36" stop-opacity="0.97"/>
+    <stop offset="0.489" stop-opacity="0.91"/>
+    <stop offset="0.603" stop-opacity="0.82"/>
+    <stop offset="0.712" stop-opacity="0.68"/>
+    <stop offset="0.813" stop-opacity="0.5"/>
+    <stop offset="0.909" stop-opacity="0.28"/>
+    <stop offset="1" stop-opacity="0"/>
+  </linearGradient>
+  <path fill="url(#ink)" d="M16 2C20.01 2 22.93 4.4 24.8 7.74C25.81 9.56 26.54 11.65 27.08 13.66C27.91 16.74 28.45 20.19 28.65 23.38C28.77 25.34 28.8 27.87 28.42 29.81C28.31 30.38 27.97 31.91 27.23 32C25.59 32.18 23.96 25.21 23.69 24.15C22.95 21.2 22.31 18.18 21.43 15.28C20.97 13.76 20.37 12.05 19.59 10.67C18.81 9.29 17.73 7.98 16 7.98C14.27 7.98 13.19 9.29 12.41 10.67C11.63 12.05 11.03 13.76 10.57 15.28C9.69 18.18 9.05 21.2 8.31 24.15C8.04 25.21 6.41 32.18 4.77 32C4.03 31.91 3.69 30.38 3.58 29.81C3.2 27.87 3.23 25.34 3.35 23.38C3.55 20.19 4.09 16.74 4.92 13.66C5.46 11.65 6.19 9.56 7.2 7.74C9.07 4.4 11.99 2 16 2Z"/>
 </svg>
