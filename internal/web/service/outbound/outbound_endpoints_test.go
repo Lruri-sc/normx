@@ -3,8 +3,11 @@ package outbound
 import (
 	"net"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/mhsanaei/3x-ui/v3/internal/testport"
 )
 
 // A MASQUE outbound names its server flat in settings, like hysteria; without it the
@@ -119,7 +122,7 @@ func assertTCPListenerResult(t *testing.T, r *TestOutboundResult, address string
 }
 
 func TestOutboundTCPReportsRefusedIPv6Connection(t *testing.T) {
-	listener, err := net.Listen("tcp6", "[::1]:0")
+	listener, err := net.Listen("tcp6", net.JoinHostPort("::1", strconv.Itoa(testport.TCP(t))))
 	if err != nil {
 		t.Skipf("IPv6 loopback unavailable: %v", err)
 	}

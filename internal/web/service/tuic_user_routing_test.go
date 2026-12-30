@@ -22,6 +22,7 @@ import (
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/testport"
 	"github.com/mhsanaei/3x-ui/v3/internal/tuic"
 	"github.com/mhsanaei/3x-ui/v3/internal/xray"
 )
@@ -31,12 +32,7 @@ const tuicRoutingProbe = "tuic-route-probe"
 func TestTuicUserRoutingDoesNotDoubleCountTraffic(t *testing.T) {
 	setupBulkDB(t)
 	cert, key := writeTestCertificate(t)
-	udp, err := net.ListenPacket("udp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := udp.LocalAddr().(*net.UDPAddr).Port
-	_ = udp.Close()
+	port := testport.UDP(t)
 	clients := []model.Client{
 		{Email: "клиент@test", ID: uuid.NewString(), Password: "specific-password", Enable: true},
 		{Email: "user@test", ID: uuid.NewString(), Password: "user-password", Enable: true},

@@ -2,7 +2,6 @@ package service
 
 import (
 	"maps"
-	"net"
 	"slices"
 	"strings"
 	"testing"
@@ -11,6 +10,7 @@ import (
 	"github.com/xtls/xray-core/proxy/wireguard"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/testport"
 	wgutil "github.com/mhsanaei/3x-ui/v3/internal/util/wireguard"
 	"github.com/mhsanaei/3x-ui/v3/internal/xray"
 )
@@ -28,12 +28,7 @@ func TestWireguardDeviceChangesKeepOtherCorePeers(t *testing.T) {
 	_, primary := newKey()
 	_, phone := newKey()
 	_, other := newKey()
-	udp, err := net.ListenPacket("udp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := udp.LocalAddr().(*net.UDPAddr).Port
-	_ = udp.Close()
+	port := testport.UDP(t)
 	inbound := model.Inbound{Tag: "wg-hot", Listen: "127.0.0.1", Port: port, Protocol: model.WireGuard}
 	clients := []model.Client{
 		{Email: "owner", Enable: true, PublicKey: primary, AllowedIPs: []string{"10.0.0.2/32"}, KeepAlive: model.KeepAlivePtr(25)},

@@ -4,116 +4,78 @@ package testport
 
 import (
 	"context"
-	"errors"
+	"fmt"
+	"math/rand/v2"
 	"net"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 )
 
-var (
-	mu           sync.Mutex
-	held         = map[int]struct{}{}
-	listenConfig net.ListenConfig
-)
+var listenConfig net.ListenConfig
 
 // TCP returns a TCP port that stays the caller's until its test ends.
 func TCP(tb testing.TB) int {
 	tb.Helper()
-	return reserve(tb, probeTCP)
+	return reserve(tb, "tcp")
 }
 
 // UDP returns a UDP port that stays the caller's until its test ends.
 func UDP(tb testing.TB) int {
 	tb.Helper()
-	return reserve(tb, probeUDP)
+	return reserve(tb, "udp")
 }
 
 // TCPAndUDP returns one port free for both protocols, for a listener pair on one number.
+// A port free for TCP can be taken, or excluded on Windows, for UDP.
 func TCPAndUDP(tb testing.TB) int {
 	tb.Helper()
-	return reserve(tb, probeTCPAndUDP)
+	return reserve(tb, "tcp", "udp")
 }
 
-// reserve skips a port this process still holds: Linux hands a released port straight
-// back about once in 7000 calls, and one fixture's core then binds the same port twice.
-func reserve(tb testing.TB, probe func() (int, error)) int {
+func reserve(tb testing.TB, networks ...string) int {
 	tb.Helper()
-	for range 64 {
-		port, err := probe()
-		if err != nil {
-			tb.Fatalf("reserve a port: %v", err)
-		}
-		mu.Lock()
-		_, taken := held[port]
-		if !taken {
-			held[port] = struct{}{}
-		}
-		mu.Unlock()
-		if taken {
+	port, release, err := claim(networks)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	tb.Cleanup(release)
+	return port
+}
+
+// draw picks an even port below those a kernel offers by itself, from 32768 on Linux and 49152
+// on macOS and Windows: any socket opened before the fixture binds could be given one of those.
+var draw = func() int { return 22000 + 2*rand.IntN(5000) }
+
+// claim marks an even port as reserved by holding the odd one above it: packages are tested
+// side by side, and a socket is what the other test processes can see.
+func claim(networks []string) (port int, release func(), err error) {
+	for range 1024 {
+		port = draw()
+		if _, release, err = bind("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port+1))); err != nil {
 			continue
 		}
-		// Released with the test, or a long -count run holds every port the kernel can offer.
-		tb.Cleanup(func() {
-			mu.Lock()
-			delete(held, port)
-			mu.Unlock()
-		})
-		return port
-	}
-	tb.Fatalf("no port left that this test process does not already hold")
-	return 0
-}
-
-func probeTCP() (int, error) { return probe(kernelPort("tcp"), "tcp") }
-
-func probeUDP() (int, error) { return probe(kernelPort("udp"), "udp") }
-
-// A port free for TCP can be taken, or excluded on Windows, for UDP.
-func probeTCPAndUDP() (int, error) { return probe(kernelPort("tcp"), "tcp", "udp") }
-
-// BSD offers ports in order, so a run of numbers held on loopback costs one draw each:
-// the cap has to outlast such a run, not one stray collision.
-const probeDraws = 1024
-
-// probe keeps the first drawn port that binds on the wildcard address and on loopback:
-// Linux refuses a wildcard bind over any held address, BSD only over a held wildcard one.
-func probe(draw func() (int, error), networks ...string) (int, error) {
-	for range probeDraws {
-		port, err := draw()
-		if err != nil {
-			return 0, err
-		}
-		if bindsOnEveryAddress(port, networks) {
-			return port, nil
-		}
-	}
-	return 0, errors.New("no port free on every address for " + strings.Join(networks, " and "))
-}
-
-func kernelPort(network string) func() (int, error) {
-	return func() (int, error) {
-		port, release, err := bind(network, ":0")
-		if err != nil {
-			return 0, err
+		if err = probe(port, networks); err == nil {
+			return port, release, nil
 		}
 		release()
-		return port, nil
 	}
+	return 0, nil, fmt.Errorf("no port free on every address for %s: %w", strings.Join(networks, " and "), err)
 }
 
-func bindsOnEveryAddress(port int, networks []string) bool {
+// probe binds the port on the wildcard address and on loopback: Linux refuses a wildcard
+// bind over any held address, BSD only over a held wildcard one.
+func probe(port int, networks []string) error {
 	for _, network := range networks {
 		for _, host := range []string{"", "127.0.0.1"} {
 			_, release, err := bind(network, net.JoinHostPort(host, strconv.Itoa(port)))
 			if err != nil {
-				return false
+				return err
 			}
 			release()
 		}
 	}
-	return true
+	return nil
 }
 
 func bind(network, address string) (port int, release func(), err error) {

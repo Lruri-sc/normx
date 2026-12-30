@@ -375,12 +375,7 @@ func TestUnbindableSocketsToleratesIneffectiveV6OnlyOnIsolatedPort(t *testing.T)
 	if err := effectiveV6Only([]byte(unavailableCongestionStream), "::", transportTCP); err == nil {
 		t.Skip("unavailable congestion option is effective on this host")
 	}
-	ln, err := net.Listen("tcp", "0.0.0.0:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	_ = ln.Close()
+	port := freeLoopbackPort(t)
 	for _, listen := range []string{"::", "0.0.0.0"} {
 		t.Run("listen="+listen, func(t *testing.T) {
 			cfg := configFromInbounds(t, `{"tag":"v6","listen":"`+listen+`","port":`+strconv.Itoa(port)+

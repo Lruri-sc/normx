@@ -456,8 +456,8 @@ func TestManagedXrayVerifiedStartupVariantsAndSamePortFence(t *testing.T) {
 		},
 	}
 	// Include IPv6 loopback listener when IPv6 loopback is available in the test environment.
-	if ln6, err := net.Listen("tcp6", "[::1]:0"); err == nil {
-		v6Port := ln6.Addr().(*net.TCPAddr).Port
+	v6Port := freeLoopbackPort(t)
+	if ln6, err := net.Listen("tcp6", net.JoinHostPort("::1", strconv.Itoa(v6Port))); err == nil {
 		_ = ln6.Close()
 		cfg.InboundConfigs = append(cfg.InboundConfigs, xray.InboundConfig{
 			Listen: []byte(`"::1"`), Port: v6Port, Tag: "vless-v6", Protocol: "vless",

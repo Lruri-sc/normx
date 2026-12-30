@@ -48,17 +48,6 @@ func setSubscriptionTestSetting(t *testing.T, key, value string) {
 	}
 }
 
-func freeControllerSubPort(t *testing.T) int {
-	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("free port: %v", err)
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	_ = ln.Close()
-	return port
-}
-
 func seedControllerSubClient(t *testing.T, subID, email string, hwidLimit int) {
 	t.Helper()
 	settings, _ := json.Marshal(map[string]any{
@@ -160,7 +149,7 @@ func newSubscriptionDownloadFixture(t *testing.T, overrides map[string]string) *
 	clients := engine.Group("/panel/api/clients", auth.checkAPIAuth, auth.enforceTokenScope)
 	NewClientController(clients)
 
-	port := freeControllerSubPort(t)
+	port := freeControllerTestPort(t)
 	settings := map[string]string{
 		"subEnable":      "true",
 		"subListen":      "127.0.0.1",

@@ -15,18 +15,13 @@ import (
 	"github.com/apernet/quic-go"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
+	"github.com/mhsanaei/3x-ui/v3/internal/testport"
 )
 
 func TestEnsureStartsServerAndReconciles(t *testing.T) {
 	certPEM, keyPEM := generateTestCert(t)
 
-	// Find free UDP port
-	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := pc.LocalAddr().(*net.UDPAddr).Port
-	_ = pc.Close()
+	port := testport.UDP(t)
 
 	inst := Instance{
 		Id:          11,
@@ -72,12 +67,7 @@ func TestEnsureStartsServerAndReconciles(t *testing.T) {
 func TestEnsureHotUpdatesUsersWithoutRestart(t *testing.T) {
 	certPEM, keyPEM := generateTestCert(t)
 
-	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := pc.LocalAddr().(*net.UDPAddr).Port
-	_ = pc.Close()
+	port := testport.UDP(t)
 
 	inst := Instance{
 		Id:          12,
@@ -123,12 +113,7 @@ func TestEnsureHotUpdatesUsersWithoutRestart(t *testing.T) {
 func TestEnsureUpdatesTagWithoutRestart(t *testing.T) {
 	certPEM, keyPEM := generateTestCert(t)
 
-	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := pc.LocalAddr().(*net.UDPAddr).Port
-	_ = pc.Close()
+	port := testport.UDP(t)
 
 	inst := Instance{
 		Id:          13,
@@ -162,12 +147,7 @@ func TestEnsureUpdatesTagWithoutRestart(t *testing.T) {
 
 func TestEnsureUpdatesControllerWithoutRestartForNewConnections(t *testing.T) {
 	certPEM, keyPEM := generateTestCert(t)
-	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := pc.LocalAddr().(*net.UDPAddr).Port
-	_ = pc.Close()
+	port := testport.UDP(t)
 
 	inst := Instance{
 		Id:                    14,
@@ -341,12 +321,7 @@ func waitForTuicLog(t *testing.T, message string) {
 
 func TestCollectAllTraffic(t *testing.T) {
 	certPEM, keyPEM := generateTestCert(t)
-	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := pc.LocalAddr().(*net.UDPAddr).Port
-	_ = pc.Close()
+	port := testport.UDP(t)
 
 	inst := Instance{
 		Id:          20,

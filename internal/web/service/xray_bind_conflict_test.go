@@ -685,12 +685,12 @@ func TestRestartStopsARemovedSharedHandlerWhenTheCandidateCannotBind(t *testing.
 		}
 	}
 	before := startFakeCore(t)
-	held, err := net.Listen("tcp", "0.0.0.0:0")
+	port := freeLoopbackPort(t)
+	held, err := net.Listen("tcp", net.JoinHostPort("0.0.0.0", strconv.Itoa(port)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = held.Close() })
-	port := held.Addr().(*net.TCPAddr).Port
 	seedInboundConflict(t, "busy", "0.0.0.0", port, model.VLESS, `{"network":"tcp"}`,
 		`{"clients":[],"decryption":"none"}`)
 
@@ -749,13 +749,13 @@ func startBindConflictFixture(t *testing.T) (*xray.Process, net.Listener, int) {
 	}
 	useFreeXrayAPIPort(t)
 	before := startFakeCore(t)
+	port := freeLoopbackPort(t)
 	// Held the way the core listens on an empty or 0.0.0.0 listen, so every OS refuses a second bind.
-	held, err := net.Listen("tcp", "0.0.0.0:0")
+	held, err := net.Listen("tcp", net.JoinHostPort("0.0.0.0", strconv.Itoa(port)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = held.Close() })
-	port := held.Addr().(*net.TCPAddr).Port
 	seedInboundConflict(t, "busy", "0.0.0.0", port, model.VLESS, `{"network":"tcp"}`,
 		`{"clients":[{"email":"busy@example.com","id":"5f2eb9d6-3a2f-4a55-9812-6ea1e2f7a666","enable":true}],"decryption":"none"}`)
 	return before, held, port

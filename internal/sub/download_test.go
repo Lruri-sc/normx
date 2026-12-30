@@ -20,20 +20,10 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/dbtest"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/testport"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 	"github.com/mhsanaei/3x-ui/v3/internal/xray"
 )
-
-func freeLoopbackPort(t *testing.T) int {
-	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen ephemeral port: %v", err)
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	_ = ln.Close()
-	return port
-}
 
 func renderDownload(t *testing.T, srv *Server, ctx context.Context, subID, format, publicOrigin string) (string, error) {
 	t.Helper()
@@ -56,7 +46,7 @@ func upsertSubSetting(t *testing.T, key, value string) {
 
 func startTestSubServer(t *testing.T, overrides map[string]string) (*Server, int) {
 	t.Helper()
-	port := freeLoopbackPort(t)
+	port := testport.TCP(t)
 	settings := map[string]string{
 		"subEnable":      "true",
 		"subListen":      "127.0.0.1",
