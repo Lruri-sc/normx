@@ -14,6 +14,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/inboundmove"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/util/wirecodec"
 	"github.com/mhsanaei/3x-ui/v3/internal/xray"
 )
 
@@ -188,7 +189,7 @@ func moveParticipantDatabaseStep(tx *gorm.DB, receipt *model.InboundMoveParticip
 			return inboundmove.ErrInvalidPhase
 		}
 		if step == inboundmove.ValidateDestination {
-			return checkMoveStageDestination(tx, &row, nil)
+			return checkMovedToNode(tx, &row, nil)
 		}
 		return nil
 	default:
@@ -215,7 +216,7 @@ func stageMoveParticipantInbound(tx *gorm.DB, receipt *model.InboundMoveParticip
 	}
 	row := payload.Inbound
 	row.Id = 0
-	if err := checkMoveStageDestination(tx, &row, payload.Clients); err != nil {
+	if err := checkMovedToNode(tx, &row, payload.Clients); err != nil {
 		return err
 	}
 	row.Id, row.Up, row.Down = 0, 0, 0
@@ -256,13 +257,37 @@ func stageMoveParticipantInbound(tx *gorm.DB, receipt *model.InboundMoveParticip
 	return tx.Model(receipt).Update("local_inbound_id", row.Id).Error
 }
 
+// checkMovedToNode takes from another panel's move only what a push of it could bring.
+func checkMovedToNode(tx *gorm.DB, row *model.Inbound, clients []model.Client) error {
+	if !nodeEligibleProtocols[row.Protocol] {
+		return inboundmove.ErrInvalidPlan
+	}
+	return checkMoveStageDestination(tx, row, clients)
+}
+
 func checkMoveStageDestination(tx *gorm.DB, row *model.Inbound, clients []model.Client) error {
+	// It was set up for another server: a path, socket or address of its own is another one here.
+	if err := validateInboundEnvRefs(row); err != nil {
+		return errors.Join(inboundmove.ErrHostBoundSetting, err)
+	}
+	err := validateHostReaches(tx, row, nil)
+	if _, refused := errors.AsType[wirecodec.InboundConfigRejection](err); refused {
+		return errors.Join(inboundmove.ErrHostBoundSetting, err)
+	}
+	if err != nil {
+		return err
+	}
+	return checkMoveFits(tx, row, clients)
+}
+
+// checkMoveFits reports whether this panel can run row, and has its port and the names of its users free.
+func checkMoveFits(tx *gorm.DB, row *model.Inbound, clients []model.Client) error {
 	conflict, err := checkPortConflictTx(tx, row, row.Id)
 	if err != nil {
 		return err
 	}
 	if conflict != nil {
-		return ErrMoveDestinationConflict
+		return &movePortTakenError{conflict}
 	}
 	// KeepDisabled stages a draft. The hosting panel checks credentials on activation.
 	for _, validate := range []func(string) error{validateFinalMaskRealityCombo, validateFinalMaskXmc, validateFinalMaskSalamander, validateXDriveStorage} {
@@ -313,7 +338,7 @@ func CheckInboundMoveParticipant(ctx context.Context, p inboundmove.ParticipantR
 		if found != 0 {
 			return ErrMoveDestinationConflict
 		}
-		if err := checkMoveStageDestination(db, &payload.Inbound, payload.Clients); err != nil {
+		if err := checkMovedToNode(db, &payload.Inbound, payload.Clients); err != nil {
 			return err
 		}
 		return checkMoveSourceListener(ctx, tag, false)

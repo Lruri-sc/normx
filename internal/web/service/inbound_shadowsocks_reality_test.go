@@ -473,7 +473,7 @@ func TestBuildInboundForNodePushPreservesShadowsocksReality(t *testing.T) {
 		Settings:       `{"method":"2022-blake3-aes-256-gcm","password":"MDEyMzQ1Njc4OWFiY2RlZg==","network":"tcp","clients":[{"email":"push@example.test","password":"Y2xpZW50LWtleS0xMjM0NQ==","enable":true}]}`,
 		StreamSettings: `{"network":"tcp","security":"reality","realitySettings":{"dest":"example.com:443","serverNames":["example.com"],"privateKey":"8MrL03n4XEIx7IsSQNMLxT5-U5qM4OHHRLzg3PtzTGU","shortIds":["abcd1234"],"settings":{"publicKey":"OaCrLb0Nu4-5QTc24uU4lIBj1psx2QTKywV5bPY_xDg","fingerprint":"chrome","spiderX":"/"}}}`,
 	}
-	built, err := (&InboundService{}).buildInboundForNodePush(database.GetDB(), in)
+	built, _, err := (&InboundService{}).buildInboundForNodePush(database.GetDB(), in)
 	if err != nil {
 		t.Fatalf("buildInboundForNodePush: %v", err)
 	}

@@ -18,10 +18,12 @@ _openapi:
       url: '#list-every-inbound-owned-by-the-authenticated-user-including-each-inbounds-clientstats-traffic-counters-settings-streamsettings-and-sniffing-are-returned-as-nested-json-objects-no-escaped-strings-legacy-callers-that-send-them-back-as-json-encoded-strings-are-still-accepted-on-write'
     - depth: 2
       title: 'Check a disabled inbound move and return the endpoints, client count and
-        confirmation digest. When a node holds the move back, `obj` is an
+        confirmation digest. An inbound that uses something of the server it
+        runs on, such as a local file, socket or address, or an environment
+        variable, is refused. When a node holds the move back, `obj` is an
         InboundMoveBlock: the node, and whether it needs `https`, `enroll`,
         `token`, `update` or `core`.'
-      url: '#check-a-disabled-inbound-move-and-return-the-endpoints-client-count-and-confirmation-digest-when-a-node-holds-the-move-back-obj-is-an-inboundmoveblock-the-node-and-whether-it-needs-https-enroll-token-update-or-core'
+      url: '#check-a-disabled-inbound-move-and-return-the-endpoints-client-count-and-confirmation-digest-an-inbound-that-uses-something-of-the-server-it-runs-on-such-as-a-local-file-socket-or-address-or-an-environment-variable-is-refused-when-a-node-holds-the-move-back-obj-is-an-inboundmoveblock-the-node-and-whether-it-needs-https-enroll-token-update-or-core'
     - depth: 2
       title: Reserve an inbound using the confirmed preview digest. Destination ID
         zero selects the master.
@@ -224,10 +226,12 @@ _openapi:
           accepted on write.
         id: list-every-inbound-owned-by-the-authenticated-user-including-each-inbounds-clientstats-traffic-counters-settings-streamsettings-and-sniffing-are-returned-as-nested-json-objects-no-escaped-strings-legacy-callers-that-send-them-back-as-json-encoded-strings-are-still-accepted-on-write
       - content: 'Check a disabled inbound move and return the endpoints, client count
-          and confirmation digest. When a node holds the move back, `obj` is an
+          and confirmation digest. An inbound that uses something of the server
+          it runs on, such as a local file, socket or address, or an environment
+          variable, is refused. When a node holds the move back, `obj` is an
           InboundMoveBlock: the node, and whether it needs `https`, `enroll`,
           `token`, `update` or `core`.'
-        id: check-a-disabled-inbound-move-and-return-the-endpoints-client-count-and-confirmation-digest-when-a-node-holds-the-move-back-obj-is-an-inboundmoveblock-the-node-and-whether-it-needs-https-enroll-token-update-or-core
+        id: check-a-disabled-inbound-move-and-return-the-endpoints-client-count-and-confirmation-digest-an-inbound-that-uses-something-of-the-server-it-runs-on-such-as-a-local-file-socket-or-address-or-an-environment-variable-is-refused-when-a-node-holds-the-move-back-obj-is-an-inboundmoveblock-the-node-and-whether-it-needs-https-enroll-token-update-or-core
       - content: Reserve an inbound using the confirmed preview digest. Destination ID
           zero selects the master.
         id: reserve-an-inbound-using-the-confirmed-preview-digest-destination-id-zero-selects-the-master

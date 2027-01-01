@@ -1,13 +1,14 @@
-import { act, render, renderHook, waitFor } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { ReactNode } from 'react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
 
 import { newFeed, useFeedSheet } from '@/app/data/feeds';
 import type { Feed } from '@/app/data/feeds';
-import { feedState } from '@/app/pages/network/feeds';
+import { FeedsPage, feedState } from '@/app/pages/network/feeds';
 import { setLang } from '@/app/ui/lang';
 import { apply, forget } from '@/app/ui/sheet';
 import { queryClient } from '@/queryClient';
@@ -22,6 +23,8 @@ const fields = async (request: Request) => Object.fromEntries(await request.form
 const server = setupServer(
   http.get('*/csrf-token', () => ok('t')),
   http.post('*/panel/api/xray', () => ok(null)),
+  http.post('*/panel/api/setting/defaultSettings', () => ok({})),
+  http.get('*/panel/api/nodes/overview', () => ok(null)),
   http.get(root, () => ok(list)),
   http.post(root, async ({ request }) => {
     const id = 10 + list.length;
@@ -106,4 +109,25 @@ it('counts what a subscription brought in either language', () => {
   setLang('en');
   rerender(<>{feedState(brought)}</>);
   expect(container.textContent).toMatch(/^2\u00a0outbounds/);
+});
+
+it('says in words why a subscription could not be fetched', () => {
+  const lastError = 'Get sub.example.com: context deadline exceeded';
+  const { container } = render(<>{feedState({ ...feed(1), lastError })}</>);
+  expect(container.textContent).toBe('连接超时');
+});
+
+it.each([
+  ['dropped 1 outbound(s): NAS: it connects to the private/internal address', 2, false],
+  ['only the first 5000 links of the document are loaded', 5000, false],
+  ['dropped 1 outbound(s): NAS: it connects to the private/internal address', 0, true],
+  // What an earlier update brought is still in use.
+  ['Get sub.example.com: context deadline exceeded', 2, true],
+])('heads the page with a failed update only when it was one: %s, %i in use', async (...told) => {
+  const [lastError, outboundCount, failed] = told;
+  list = [{ ...feed(1), remark: 'Trip', lastError, outboundCount }];
+  const router = createMemoryRouter([{ path: '/', element: <FeedsPage /> }]);
+  render(<RouterProvider router={router} />, { wrapper });
+  await screen.findByText('Trip');
+  expect(screen.queryAllByText('Trip 更新失败')).toHaveLength(failed ? 1 : 0);
 });

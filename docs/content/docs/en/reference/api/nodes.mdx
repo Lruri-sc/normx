@@ -48,8 +48,14 @@ _openapi:
     - depth: 2
       title: 'Replace a node’s connection details. apiToken is write-only: omit it or
         send an empty string to keep the stored token; set clearApiToken=true to
-        clear it.'
-      url: '#replace-a-nodes-connection-details-apitoken-is-write-only-omit-it-or-send-an-empty-string-to-keep-the-stored-token-set-clearapitokentrue-to-clear-it'
+        clear it. The stored token goes only to the server it was entered for: a
+        request that names another address or port, pins another certificate, or
+        checks the certificate less strictly than before, has to bring the
+        token. A certificate that stays pinned proves the server at any address.
+        Where no certificate is checked, the address and port alone stand for
+        the server, whichever outbound leads there. With mtls the token may stay
+        away, and the stored one is dropped then.'
+      url: '#replace-a-nodes-connection-details-apitoken-is-write-only-omit-it-or-send-an-empty-string-to-keep-the-stored-token-set-clearapitokentrue-to-clear-it-the-stored-token-goes-only-to-the-server-it-was-entered-for-a-request-that-names-another-address-or-port-pins-another-certificate-or-checks-the-certificate-less-strictly-than-before-has-to-bring-the-token-a-certificate-that-stays-pinned-proves-the-server-at-any-address-where-no-certificate-is-checked-the-address-and-port-alone-stand-for-the-server-whichever-outbound-leads-there-with-mtls-the-token-may-stay-away-and-the-stored-one-is-dropped-then'
     - depth: 2
       title: Delete a node. Inbounds bound to it are not auto-migrated.
       url: '#delete-a-node-inbounds-bound-to-it-are-not-auto-migrated'
@@ -58,8 +64,10 @@ _openapi:
       url: '#pause-or-resume-traffic-sync-with-this-node'
     - depth: 2
       title: Probe a node without saving it. Uses the body as connection details and
-        returns the same heartbeat snapshot a registered node would have.
-      url: '#probe-a-node-without-saving-it-uses-the-body-as-connection-details-and-returns-the-same-heartbeat-snapshot-a-registered-node-would-have'
+        returns the same heartbeat snapshot a registered node would have. With
+        the id of a saved node and no apiToken the stored token is used, under
+        the rule of nodes/update.
+      url: '#probe-a-node-without-saving-it-uses-the-body-as-connection-details-and-returns-the-same-heartbeat-snapshot-a-registered-node-would-have-with-the-id-of-a-saved-node-and-no-apitoken-the-stored-token-is-used-under-the-rule-of-nodesupdate'
     - depth: 2
       title: Connect to the node over HTTPS without verifying its certificate and
         return the leaf certificate's SHA-256 (base64). Used by the Add/Edit
@@ -68,8 +76,9 @@ _openapi:
       url: '#connect-to-the-node-over-https-without-verifying-its-certificate-and-return-the-leaf-certificates-sha-256-base64-used-by-the-addedit-node-dialog-to-fetch-and-pin-a-self-signed-certificate-uses-the-same-body-as-test'
     - depth: 2
       title: Use unsaved node connection details to list the remote inbounds available
-        for selective import.
-      url: '#use-unsaved-node-connection-details-to-list-the-remote-inbounds-available-for-selective-import'
+        for selective import. A saved node is asked with its stored token under
+        the rule of nodes/update.
+      url: '#use-unsaved-node-connection-details-to-list-the-remote-inbounds-available-for-selective-import-a-saved-node-is-asked-with-its-stored-token-under-the-rule-of-nodesupdate'
     - depth: 2
       title: Probe an existing node, updating its cached health state.
       url: '#probe-an-existing-node-updating-its-cached-health-state'
@@ -154,23 +163,33 @@ _openapi:
         id: register-a-new-remote-node-provide-its-url-write-only-apitoken-and-optional-remark--allowprivateaddress-flag-responses-expose-hasapitoken-only
       - content: 'Replace a node’s connection details. apiToken is write-only: omit it
           or send an empty string to keep the stored token; set
-          clearApiToken=true to clear it.'
-        id: replace-a-nodes-connection-details-apitoken-is-write-only-omit-it-or-send-an-empty-string-to-keep-the-stored-token-set-clearapitokentrue-to-clear-it
+          clearApiToken=true to clear it. The stored token goes only to the
+          server it was entered for: a request that names another address or
+          port, pins another certificate, or checks the certificate less
+          strictly than before, has to bring the token. A certificate that stays
+          pinned proves the server at any address. Where no certificate is
+          checked, the address and port alone stand for the server, whichever
+          outbound leads there. With mtls the token may stay away, and the
+          stored one is dropped then.'
+        id: replace-a-nodes-connection-details-apitoken-is-write-only-omit-it-or-send-an-empty-string-to-keep-the-stored-token-set-clearapitokentrue-to-clear-it-the-stored-token-goes-only-to-the-server-it-was-entered-for-a-request-that-names-another-address-or-port-pins-another-certificate-or-checks-the-certificate-less-strictly-than-before-has-to-bring-the-token-a-certificate-that-stays-pinned-proves-the-server-at-any-address-where-no-certificate-is-checked-the-address-and-port-alone-stand-for-the-server-whichever-outbound-leads-there-with-mtls-the-token-may-stay-away-and-the-stored-one-is-dropped-then
       - content: Delete a node. Inbounds bound to it are not auto-migrated.
         id: delete-a-node-inbounds-bound-to-it-are-not-auto-migrated
       - content: Pause or resume traffic sync with this node.
         id: pause-or-resume-traffic-sync-with-this-node
       - content: Probe a node without saving it. Uses the body as connection details and
-          returns the same heartbeat snapshot a registered node would have.
-        id: probe-a-node-without-saving-it-uses-the-body-as-connection-details-and-returns-the-same-heartbeat-snapshot-a-registered-node-would-have
+          returns the same heartbeat snapshot a registered node would have. With
+          the id of a saved node and no apiToken the stored token is used, under
+          the rule of nodes/update.
+        id: probe-a-node-without-saving-it-uses-the-body-as-connection-details-and-returns-the-same-heartbeat-snapshot-a-registered-node-would-have-with-the-id-of-a-saved-node-and-no-apitoken-the-stored-token-is-used-under-the-rule-of-nodesupdate
       - content: Connect to the node over HTTPS without verifying its certificate and
           return the leaf certificate's SHA-256 (base64). Used by the Add/Edit
           Node dialog to fetch and pin a self-signed certificate. Uses the same
           body as /test.
         id: connect-to-the-node-over-https-without-verifying-its-certificate-and-return-the-leaf-certificates-sha-256-base64-used-by-the-addedit-node-dialog-to-fetch-and-pin-a-self-signed-certificate-uses-the-same-body-as-test
       - content: Use unsaved node connection details to list the remote inbounds
-          available for selective import.
-        id: use-unsaved-node-connection-details-to-list-the-remote-inbounds-available-for-selective-import
+          available for selective import. A saved node is asked with its stored
+          token under the rule of nodes/update.
+        id: use-unsaved-node-connection-details-to-list-the-remote-inbounds-available-for-selective-import-a-saved-node-is-asked-with-its-stored-token-under-the-rule-of-nodesupdate
       - content: Probe an existing node, updating its cached health state.
         id: probe-an-existing-node-updating-its-cached-health-state
       - content: Restart Xray on one enabled, directly configured node. Active Xray

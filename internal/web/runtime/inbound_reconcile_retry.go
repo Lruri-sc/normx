@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"net/http"
+	"slices"
 	"sort"
 	"time"
 
@@ -25,6 +26,38 @@ type inboundReconcileRetry struct {
 	inboundID   int
 	attempt     int
 	next        time.Time
+	// refused are the fallbacks the node does not take: the rest is worth a push without them meanwhile.
+	refused wirecodec.RefusedFallbacks
+}
+
+// fallbackCoolingDown is an ErrInboundReconcileCoolingDown that still tells which fallbacks were refused.
+type fallbackCoolingDown struct{ refused wirecodec.RefusedFallbacks }
+
+func (fallbackCoolingDown) Error() string { return ErrInboundReconcileCoolingDown.Error() }
+
+func (fallbackCoolingDown) Is(target error) bool { return target == ErrInboundReconcileCoolingDown }
+
+func (e fallbackCoolingDown) Unwrap() error { return e.refused }
+
+func (retry inboundReconcileRetry) coolingDown() error {
+	if len(retry.refused) > 0 {
+		return fallbackCoolingDown{retry.refused}
+	}
+	return ErrInboundReconcileCoolingDown
+}
+
+func (retry inboundReconcileRetry) samePayload(other inboundReconcileRetry) bool {
+	return retry.fingerprint == other.fingerprint && retry.inboundID == other.inboundID
+}
+
+// dropInboundRetries runs with mu held.
+func (r *Remote) dropInboundRetries(tag string, drop func(inboundReconcileRetry) bool) {
+	kept := slices.DeleteFunc(r.inboundRetries[tag], drop)
+	if len(kept) == 0 {
+		delete(r.inboundRetries, tag)
+		return
+	}
+	r.inboundRetries[tag] = kept
 }
 
 func (r *Remote) reconcileInboundAt(ctx context.Context, ib *model.Inbound, existsOnNode bool, now func() time.Time) (bool, error) {
@@ -37,16 +70,16 @@ func (r *Remote) reconcileInboundAt(ctx context.Context, ib *model.Inbound, exis
 	r.resetInboundRetriesForGeneration(generation)
 	identity := r.snapshotEpochs.identity
 	previous, pushed := r.pushedFP[ib.Tag]
-	retry := r.inboundRetries[ib.Tag]
-	r.mu.Unlock()
-	if retry.fingerprint != fp || retry.inboundID != ib.Id {
-		retry = inboundReconcileRetry{fingerprint: fp, inboundID: ib.Id}
+	retry := inboundReconcileRetry{fingerprint: fp, inboundID: ib.Id}
+	if i := slices.IndexFunc(r.inboundRetries[ib.Tag], retry.samePayload); i >= 0 {
+		retry = r.inboundRetries[ib.Tag][i]
 	}
+	r.mu.Unlock()
 	if existsOnNode && pushed && previous.fingerprint == fp && previous.inboundID == ib.Id {
 		return false, nil
 	}
 	if now().Before(retry.next) {
-		return false, ErrInboundReconcileCoolingDown
+		return false, retry.coolingDown()
 	}
 	var attempted bool
 	requestCtx := context.WithValue(ctx, inboundReconcileAttemptKey{}, &attempted)
@@ -84,15 +117,18 @@ func (r *Remote) reconcileInboundAt(ctx context.Context, ib *model.Inbound, exis
 	}
 	retry.attempt = min(retry.attempt+1, 30)
 	retry.next = now().Add(min(base<<min(retry.attempt-1, 4), time.Minute) + rand.N(2*time.Second))
+	retry.refused, _ = errors.AsType[wirecodec.RefusedFallbacks](err)
 	r.mu.Lock()
 	if r.inboundRetryGeneration != generation || r.snapshotEpochs.identity != identity {
 		r.mu.Unlock()
 		return false, context.Canceled
 	}
 	if r.inboundRetries == nil {
-		r.inboundRetries = make(map[string]inboundReconcileRetry)
+		r.inboundRetries = make(map[string][]inboundReconcileRetry)
 	}
-	r.inboundRetries[ib.Tag] = retry
+	// Two at most: the inbound with all of its fallbacks, and without those the node refused.
+	refusals := append(slices.DeleteFunc(r.inboundRetries[ib.Tag], retry.samePayload), retry)
+	r.inboundRetries[ib.Tag] = refusals[max(0, len(refusals)-2):]
 	r.mu.Unlock()
 	return false, fmt.Errorf("revision %.12s attempt %d, next retry %s: %w", fp, retry.attempt, retry.next.UTC().Format(time.RFC3339), err)
 }
@@ -108,10 +144,9 @@ func (r *Remote) BeginInboundReconcile(inbounds []*model.Inbound) (int, func(int
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.resetInboundRetriesForGeneration(database.ConnectionGeneration())
-	for tag, retry := range r.inboundRetries {
-		if id, exists := live[tag]; !exists || id != retry.inboundID {
-			delete(r.inboundRetries, tag)
-		}
+	for tag := range r.inboundRetries {
+		id, exists := live[tag]
+		r.dropInboundRetries(tag, func(retry inboundReconcileRetry) bool { return !exists || id != retry.inboundID })
 	}
 	index := sort.Search(len(inbounds), func(i int) bool { return inbounds[i].Id >= r.nextInboundReconcileID })
 	if index == len(inbounds) {

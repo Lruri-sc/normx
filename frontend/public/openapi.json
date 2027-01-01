@@ -8564,7 +8564,7 @@
         "tags": [
           "Authentication"
         ],
-        "summary": "Clear the session cookie. Requires the CSRF header for browser sessions.",
+        "summary": "End this session: every copy of its cookie stops working, other logins stay signed in. If that cannot be recorded, the answer is a failure and the session goes on. Requires the CSRF header for browser sessions.",
         "operationId": "post_logout",
         "responses": {
           "200": {
@@ -8585,6 +8585,28 @@
                 },
                 "example": {
                   "success": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "success": false,
+                  "msg": "Something went wrong"
                 }
               }
             }
@@ -8755,7 +8777,7 @@
         "tags": [
           "Inbounds"
         ],
-        "summary": "Check a disabled inbound move and return the endpoints, client count and confirmation digest. When a node holds the move back, `obj` is an InboundMoveBlock: the node, and whether it needs `https`, `enroll`, `token`, `update` or `core`.",
+        "summary": "Check a disabled inbound move and return the endpoints, client count and confirmation digest. An inbound that uses something of the server it runs on, such as a local file, socket or address, or an environment variable, is refused. When a node holds the move back, `obj` is an InboundMoveBlock: the node, and whether it needs `https`, `enroll`, `token`, `update` or `core`.",
         "operationId": "post_panel_api_inbounds_move_id_preview",
         "parameters": [
           {
@@ -18902,7 +18924,7 @@
         "tags": [
           "Nodes"
         ],
-        "summary": "Replace a node’s connection details. apiToken is write-only: omit it or send an empty string to keep the stored token; set clearApiToken=true to clear it.",
+        "summary": "Replace a node’s connection details. apiToken is write-only: omit it or send an empty string to keep the stored token; set clearApiToken=true to clear it. The stored token goes only to the server it was entered for: a request that names another address or port, pins another certificate, or checks the certificate less strictly than before, has to bring the token. A certificate that stays pinned proves the server at any address. Where no certificate is checked, the address and port alone stand for the server, whichever outbound leads there. With mtls the token may stay away, and the stored one is dropped then.",
         "operationId": "post_panel_api_nodes_update_id",
         "parameters": [
           {
@@ -19060,7 +19082,7 @@
         "tags": [
           "Nodes"
         ],
-        "summary": "Probe a node without saving it. Uses the body as connection details and returns the same heartbeat snapshot a registered node would have.",
+        "summary": "Probe a node without saving it. Uses the body as connection details and returns the same heartbeat snapshot a registered node would have. With the id of a saved node and no apiToken the stored token is used, under the rule of nodes/update.",
         "operationId": "post_panel_api_nodes_test",
         "requestBody": {
           "required": true,
@@ -19177,7 +19199,7 @@
         "tags": [
           "Nodes"
         ],
-        "summary": "Use unsaved node connection details to list the remote inbounds available for selective import.",
+        "summary": "Use unsaved node connection details to list the remote inbounds available for selective import. A saved node is asked with its stored token under the rule of nodes/update.",
         "operationId": "post_panel_api_nodes_inbounds",
         "requestBody": {
           "required": true,
@@ -23417,7 +23439,7 @@
                   "allowPrivate": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Allow the URL to point at a private/internal/loopback address. Default false."
+                    "description": "Allow the URL, and the servers the subscription lists, to be at a private/internal/loopback address. Default false."
                   },
                   "allowInsecure": {
                     "type": "boolean",
@@ -23515,7 +23537,7 @@
                   "allowPrivate": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Allow the URL to point at a private/internal/loopback address. Default false."
+                    "description": "Allow the URL, and the servers the subscription lists, to be at a private/internal/loopback address. Default false."
                   },
                   "allowInsecure": {
                     "type": "boolean",
@@ -23760,7 +23782,7 @@
                   },
                   "allowPrivate": {
                     "type": "boolean",
-                    "description": "Allow a private/internal/loopback URL. Default false."
+                    "description": "Allow the URL, and the servers the subscription lists, to be at a private/internal/loopback address. Default false."
                   },
                   "allowInsecure": {
                     "type": "boolean",

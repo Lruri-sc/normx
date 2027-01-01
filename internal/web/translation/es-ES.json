@@ -334,6 +334,7 @@
         "unavailable": "No se pudo trasladar. Comprueba la conexión y los permisos de los nodos.",
         "invalid": "Solicitud inválida o entrada incompatible.",
         "conflict": "La entrada o sus dependencias entran en conflicto con el destino.",
+        "hostBound": "La entrada usa algo propio del servidor en el que se ejecuta, como un archivo, un socket o una dirección local, o una variable de entorno. Quita ese ajuste, traslada la entrada y vuelve a configurarlo en el destino.",
         "changed": "La entrada cambió o ya se está trasladando."
       },
       "totalDownUp": "Subidas/Descargas Totales",

@@ -342,6 +342,8 @@ func writeMovePeerError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, inboundmove.ErrSourceStateChanged):
 		status, message = http.StatusPreconditionFailed, "inbound move source no longer matches the preview"
+	case errors.Is(err, inboundmove.ErrHostBoundSetting):
+		status, message = http.StatusUnprocessableEntity, err.Error() // Says which setting, from what the peer sent.
 	case errors.Is(err, inboundmove.ErrInvalidPlan):
 		status, message = http.StatusBadRequest, "invalid inbound move request"
 	case errors.Is(err, inboundmove.ErrIdentityMismatch):

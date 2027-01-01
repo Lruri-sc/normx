@@ -397,7 +397,7 @@ func TestUpdateInboundRemoteClearMarksNodeDirtyAndOmitsFallbacks(t *testing.T) {
 	if err := db.First(&stored, master.Id).Error; err != nil {
 		t.Fatal(err)
 	}
-	built, err := (&InboundService{}).buildInboundForNodePush(db, &stored)
+	built, _, err := (&InboundService{}).buildInboundForNodePush(db, &stored)
 	if err != nil {
 		t.Fatalf("buildInboundForNodePush: %v", err)
 	}

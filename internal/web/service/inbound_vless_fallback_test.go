@@ -171,7 +171,7 @@ func TestVlessLegacyFallbacksAreValidatedOnEveryRuntimePath(t *testing.T) {
 					var err error
 					switch path {
 					case "node":
-						built, err = svc.buildInboundForNodePush(db, ib)
+						built, _, err = svc.buildInboundForNodePush(db, ib)
 					case "local":
 						built, err = svc.buildInboundForLocalRuntime(db, ib)
 					case "config":

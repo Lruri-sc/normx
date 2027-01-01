@@ -130,7 +130,7 @@ const outboundSubscriptionBodyParams: EndpointParam[] = [
     name: 'allowPrivate',
     in: 'body (form)',
     type: 'boolean',
-    desc: 'Allow the URL to point at a private/internal/loopback address. Default false.',
+    desc: 'Allow the URL, and the servers the subscription lists, to be at a private/internal/loopback address. Default false.',
     optional: true,
     defaultValue: false,
   },
@@ -245,8 +245,10 @@ export const sections: readonly Section[] = [
       {
         method: 'POST',
         path: '/logout',
-        summary: 'Clear the session cookie. Requires the CSRF header for browser sessions.',
+        summary:
+          'End this session: every copy of its cookie stops working, other logins stay signed in. If that cannot be recorded, the answer is a failure and the session goes on. Requires the CSRF header for browser sessions.',
         response: '{\n  "success": true\n}',
+        errorResponse: '{\n  "success": false,\n  "msg": "Something went wrong"\n}',
       },
       {
         method: 'GET',
@@ -284,7 +286,7 @@ export const sections: readonly Section[] = [
         method: 'POST',
         path: '/panel/api/inbounds/move/:id/preview',
         summary:
-          'Check a disabled inbound move and return the endpoints, client count and confirmation digest. When a node holds the move back, `obj` is an InboundMoveBlock: the node, and whether it needs `https`, `enroll`, `token`, `update` or `core`.',
+          'Check a disabled inbound move and return the endpoints, client count and confirmation digest. An inbound that uses something of the server it runs on, such as a local file, socket or address, or an environment variable, is refused. When a node holds the move back, `obj` is an InboundMoveBlock: the node, and whether it needs `https`, `enroll`, `token`, `update` or `core`.',
         requestSchema: {
           type: 'object',
           required: ['destinationId'],
@@ -2857,7 +2859,7 @@ export const sections: readonly Section[] = [
         method: 'POST',
         path: '/panel/api/nodes/update/:id',
         summary:
-          'Replace a node\u2019s connection details. apiToken is write-only: omit it or send an empty string to keep the stored token; set clearApiToken=true to clear it.',
+          'Replace a node\u2019s connection details. apiToken is write-only: omit it or send an empty string to keep the stored token; set clearApiToken=true to clear it. The stored token goes only to the server it was entered for: a request that names another address or port, pins another certificate, or checks the certificate less strictly than before, has to bring the token. A certificate that stays pinned proves the server at any address. Where no certificate is checked, the address and port alone stand for the server, whichever outbound leads there. With mtls the token may stay away, and the stored one is dropped then.',
         params: [{ name: 'id', in: 'path', type: 'number', desc: 'Node ID.' }],
         body: '{\n  "name": "de-fra-1",\n  "remark": "",\n  "scheme": "https",\n  "address": "node1.example.com",\n  "port": 2053,\n  "basePath": "/",\n  "apiToken": "",\n  "clearApiToken": false,\n  "enable": true,\n  "allowPrivateAddress": false\n}',
       },
@@ -2878,7 +2880,7 @@ export const sections: readonly Section[] = [
         method: 'POST',
         path: '/panel/api/nodes/test',
         summary:
-          'Probe a node without saving it. Uses the body as connection details and returns the same heartbeat snapshot a registered node would have.',
+          'Probe a node without saving it. Uses the body as connection details and returns the same heartbeat snapshot a registered node would have. With the id of a saved node and no apiToken the stored token is used, under the rule of nodes/update.',
         body: '{\n  "scheme": "https",\n  "address": "node1.example.com",\n  "port": 2053,\n  "basePath": "/",\n  "apiToken": "abcdef..."\n}',
         responseSchema: 'ProbeResultUI',
       },
@@ -2894,7 +2896,7 @@ export const sections: readonly Section[] = [
         method: 'POST',
         path: '/panel/api/nodes/inbounds',
         summary:
-          'Use unsaved node connection details to list the remote inbounds available for selective import.',
+          'Use unsaved node connection details to list the remote inbounds available for selective import. A saved node is asked with its stored token under the rule of nodes/update.',
         body: '{\n  "name": "de-fra-1",\n  "scheme": "https",\n  "address": "node1.example.com",\n  "port": 2053,\n  "basePath": "/",\n  "apiToken": "abcdef..."\n}',
         response:
           '{\n  "success": true,\n  "obj": [\n    { "tag": "inbound-443", "remark": "VLESS", "protocol": "vless", "port": 443 }\n  ]\n}',
@@ -4043,7 +4045,7 @@ export const sections: readonly Section[] = [
             name: 'allowPrivate',
             in: 'body (form)',
             type: 'boolean',
-            desc: 'Allow a private/internal/loopback URL. Default false.',
+            desc: 'Allow the URL, and the servers the subscription lists, to be at a private/internal/loopback address. Default false.',
             optional: true,
           },
           {

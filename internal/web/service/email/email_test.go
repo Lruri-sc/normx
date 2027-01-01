@@ -255,9 +255,9 @@ func TestClassifySMTPErrorReturnsUnprefixedKeys(t *testing.T) {
 	}
 }
 
-// A client email is operator text inside an HTML body, so it must stay text.
-// The mail is rendered with the en-US file the panel ships.
-func TestSubscriberMailsTheHeavyClientsOfOneCheck(t *testing.T) {
+// alertSubscriber mails the given events to the fake server, in the en-US text the panel ships.
+func alertSubscriber(t *testing.T, events string) (*Subscriber, func() []string) {
+	t.Helper()
 	dbtest.InitDB(t, filepath.Join(t.TempDir(), "x-ui.db"))
 	bundle := goi18n.NewBundle(language.MustParse("en-US"))
 	bundle.RegisterUnmarshalFunc("json", json.Unmarshal)
@@ -279,7 +279,7 @@ func TestSubscriberMailsTheHeavyClientsOfOneCheck(t *testing.T) {
 	settingService := service.SettingService{}
 	for name, err := range map[string]error{
 		"enable":     settingService.SetSmtpEnable(true),
-		"events":     settingService.SetSmtpEnabledEvents("client.traffic.high"),
+		"events":     settingService.SetSmtpEnabledEvents(events),
 		"host":       settingService.SetSmtpHost(host),
 		"port":       settingService.SetSmtpPort(port),
 		"from":       settingService.SetSmtpFrom("panel@example.com"),
@@ -290,8 +290,14 @@ func TestSubscriberMailsTheHeavyClientsOfOneCheck(t *testing.T) {
 			t.Fatalf("set %s: %v", name, err)
 		}
 	}
+	return NewSubscriber(settingService, NewEmailService(settingService)), recordedLines
+}
 
-	NewSubscriber(settingService, NewEmailService(settingService)).HandleEvent(eventbus.Event{
+// A client email is operator text inside an HTML body, so it must stay text.
+// The mail is rendered with the en-US file the panel ships.
+func TestSubscriberMailsTheHeavyClientsOfOneCheck(t *testing.T) {
+	subscriber, recordedLines := alertSubscriber(t, "client.traffic.high")
+	subscriber.HandleEvent(eventbus.Event{
 		Type:   eventbus.EventClientTrafficHigh,
 		Source: "a<b>",
 		Data: &eventbus.ClientTrafficData{
@@ -304,9 +310,11 @@ func TestSubscriberMailsTheHeavyClientsOfOneCheck(t *testing.T) {
 	var subject string
 	for _, line := range lines {
 		if rest, found := strings.CutPrefix(line, "Subject: "); found {
-			if subject, err = new(mime.WordDecoder).DecodeHeader(rest); err != nil {
+			decoded, err := new(mime.WordDecoder).DecodeHeader(rest)
+			if err != nil {
 				t.Fatal(err)
 			}
+			subject = decoded
 		}
 	}
 	if want := " Client traffic over 5000 MB within 30 minutes"; !strings.HasSuffix(subject, want) {
@@ -316,5 +324,52 @@ func TestSubscriberMailsTheHeavyClientsOfOneCheck(t *testing.T) {
 		`<p><b>a&lt;b&gt;:</b> 7.00GB</p><p><b>bob:</b> 5.50GB</p><p>…and 3 more</p>`
 	if !slices.Contains(lines, body) {
 		t.Errorf("mail body has no line %q\ngot:\n%s", body, strings.Join(lines, "\n"))
+	}
+}
+
+// A name or an error with < or & in it lost a part of itself in the mail, or put a link of its own there.
+func TestSubscriberMailsNamesAndErrorsAsText(t *testing.T) {
+	const raw, shown = `edge<1> & "co"`, `edge&lt;1&gt; &amp; &#34;co&#34;`
+	for _, tc := range []struct {
+		kind  eventbus.EventType
+		data  any
+		lines []string
+	}{
+		{eventbus.EventNodeDown, &eventbus.NodeHealthData{XrayError: raw}, []string{"Node " + shown + " is DOWN", "<b>Node:</b> " + shown, "<b>Error:</b> " + shown}},
+		{eventbus.EventNodeUp, nil, []string{"Node " + shown + " is UP", "<b>Node:</b> " + shown}},
+		{eventbus.EventOutboundDown, &eventbus.OutboundHealthData{Error: raw}, []string{"Outbound " + shown + " is DOWN", "<b>Outbound:</b> " + shown, "<b>Error:</b> " + shown}},
+		{eventbus.EventOutboundUp, nil, []string{"Outbound " + shown + " is UP", "<b>Outbound:</b> " + shown}},
+		{eventbus.EventXrayCrash, raw, []string{"<b>Error:</b> " + shown}},
+	} {
+		t.Run(string(tc.kind), func(t *testing.T) {
+			subscriber, recordedLines := alertSubscriber(t, string(tc.kind))
+			subscriber.HandleEvent(eventbus.Event{Type: tc.kind, Source: raw, Data: tc.data})
+			body := strings.Join(recordedLines(), "\n")
+			for _, line := range tc.lines {
+				if !strings.Contains(body, line) {
+					t.Errorf("mail has no %q\ngot:\n%s", line, body)
+				}
+			}
+			if !strings.Contains(body, `<span style="color:`) {
+				t.Errorf("the state lost its colour:\n%s", body)
+			}
+		})
+	}
+}
+
+// The login handler has escaped the name already; once more and the mail shows the escapes.
+func TestSubscriberMailsTheNameOfALoginOnce(t *testing.T) {
+	for _, status := range []string{"success", "fail"} {
+		t.Run(status, func(t *testing.T) {
+			subscriber, recordedLines := alertSubscriber(t, string(eventbus.EventLoginAttempt))
+			subscriber.HandleEvent(eventbus.Event{
+				Type: eventbus.EventLoginAttempt,
+				Data: &eventbus.LoginEventData{Username: "a&lt;b&gt;", IP: "192.0.2.1", Status: status},
+			})
+			body := strings.Join(recordedLines(), "\n")
+			if want := "<b>Username:</b> a&lt;b&gt;</p>"; !strings.Contains(body, want) {
+				t.Errorf("mail has no %q\ngot:\n%s", want, body)
+			}
+		})
 	}
 }

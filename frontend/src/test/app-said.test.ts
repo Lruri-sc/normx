@@ -17,7 +17,9 @@ const fill = (format: string, args: readonly string[]) => {
 type Case = [file: string, format: string, args?: string[], shown?: string[]];
 const CORE = 'infra/conf: failed to build > infra/conf: bad port';
 const LATE = 'Get "https://a.example": context deadline exceeded';
+const TIED = 'the inbound uses something of the server it runs on';
 const CASES: Case[] = [
+  ['web/controller/index.go', 'the panel could not end this session'],
   ['web/service/client_crud.go', 'email already in use: %s', ['kevin']],
   ['web/service/client_crud.go', 'Duplicate subId: %s', ['abc']],
   [
@@ -164,6 +166,24 @@ const CASES: Case[] = [
   ],
   ['web/service/node_restart.go', 'node is disabled'],
   ['web/service/node.go', 'node is no longer enabled and online'],
+  [
+    'web/service/node.go',
+    'the stored API token belongs to the server it was entered for: enter the API token of this one',
+    [],
+    ['令牌'],
+  ],
+  [
+    'web/service/setting.go',
+    'the connection pinned to outbound %q is refused: %w',
+    ['tokyo', 'Xray on this panel is not running or has no such outbound'],
+    ['tokyo', 'Xray 未运行'],
+  ],
+  [
+    'web/service/setting.go',
+    'Xray on this panel is not running or has no such outbound',
+    [],
+    ['Xray 未运行'],
+  ],
   [
     'web/service/node.go',
     'installed version %s is newer than latest published stable %s; refusing implicit downgrade',
@@ -313,6 +333,7 @@ const CASES: Case[] = [
     ['回落'],
   ],
   ['database/inboundmove/store.go', 'invalid inbound move plan', [], ['不支持迁移']],
+  ['database/inboundmove/store.go', TIED, [], ['部分设置', '原服务器']],
   ['database/inboundmove/store.go', 'inbound move resource is reserved', [], ['正在迁移']],
   [
     'database/inboundmove/dispatch.go',
@@ -373,6 +394,12 @@ const CASES: Case[] = [
   ],
   ['web/service/server.go', 'no certificate returned by %s', ['a.example'], ['a.example']],
   [
+    'web/service/outbound_subscription.go',
+    'dropped %d outbound(s): %s',
+    ['2', `hk-1: ${CORE}`],
+    ['2 个出站', 'hk-1', '，bad port'],
+  ],
+  [
     'web/service/setting.go',
     'Regular expression must not exceed %d characters',
     ['4096'],
@@ -424,6 +451,39 @@ describe('what the panel refuses, in words', () => {
       '系统内核模式不可用，面板需以 root 身份运行，需关闭 IPv6，需清除用户的端口转发，不能通过 Xray 路由，监听 IP 需留空，需安装 amneziawg-tools、iproute2、AmneziaWG 内核模块、nftables',
     );
     expect(lacking(['root', 'nft'])).toBe('面板需以 root 身份运行，需安装 nftables');
+  });
+
+  it('names the setting that ties an inbound to its server, whichever of the two refused it', () => {
+    const refusal = 'a pushed inbound may not set REALITY target to "127.0.0.1:2053" on this node';
+    const peer = `${TIED}: POST /panel/api/inboundMovePeer/preflight: HTTP 422: `;
+    for (const error of [`${TIED}\n${refusal}`, peer + JSON.stringify(`${TIED}\n${refusal}`)]) {
+      expect(plain(error)).toBe('该入站的“目标网站”仅在原服务器上有效，请先修改，迁移后再重新设置');
+    }
+    const variables = 'an inbound must not refer to environment variables ("env:")';
+    expect(go('web/service/inbound_push_guard.go')).toContain(variables);
+    expect(plain(`${TIED}\n${variables}`)).toContain('环境变量');
+  });
+
+  it('has a name for everything of a server that an inbound can be tied to', () => {
+    const guard = go('web/service/inbound_push_guard.go');
+    const fields = [...guard.matchAll(/(?:\b(?:add|object)\(|fallbackReach = )"([^"]+)"/g)];
+    const named = fields.map(([, field]) =>
+      plain(`${TIED}\na pushed inbound may not set ${field} to "x" on this node`),
+    );
+    expect(new Set(named).size).toBe(8);
+    const unnamed = named.filter((words) => !/^该入站的“.+”仅在原服务器上有效/.test(words));
+    expect(unnamed).toEqual([]);
+  });
+
+  it('says which servers of a subscription were left out, and why', () => {
+    const reasons = go('web/service/outbound_subscription.go').matchAll(
+      /"(its? [^"]+ off|its port [^"]+)"/g,
+    );
+    const left = [...reasons].map(([, why]) => plain(`dropped 2 outbound(s): hk-1: ${why}`));
+    expect([...new Set(left)].sort()).toEqual([
+      '已忽略 2 个出站：“hk-1”使用了 Xray 自身的端口',
+      '已忽略 2 个出站：“hk-1”需允许内网地址',
+    ]);
   });
 
   it('names what else an exit is for', () => {

@@ -13,13 +13,17 @@ import (
 	"path/filepath"
 	goruntime "runtime"
 	"strconv"
+	"strings"
 	"testing"
+
+	"github.com/gin-gonic/gin"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/inboundmove"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/testxray"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/crypto"
+	"github.com/mhsanaei/3x-ui/v3/internal/web/locale"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/runtime"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 	"github.com/mhsanaei/3x-ui/v3/internal/xray"
@@ -50,6 +54,9 @@ func runStubXray(t *testing.T) {
 // One panel plays both sides here: its own router answers as the node over pinned HTTPS.
 func TestRefusedInboundMoveSaysWhatTheNodeNeeds(t *testing.T) {
 	engine, api := newAPIAuthTestEngine(t)
+	engine.Use(func(c *gin.Context) {
+		c.Set("I18n", func(_ locale.I18nType, key string, _ ...string) string { return key })
+	})
 	api.registerInboundMovePeerRoutes(engine.Group(""))
 	(&InboundController{}).registerMoveRoutes(engine.Group("/panel/api/inbounds", api.checkAPIAuth))
 	previous := runtime.GetManager()
@@ -97,6 +104,7 @@ func TestRefusedInboundMoveSaysWhatTheNodeNeeds(t *testing.T) {
 
 	type answer struct {
 		Success bool                      `json:"success"`
+		Msg     string                    `json:"msg"`
 		Reason  string                    `json:"reason"`
 		Obj     *service.InboundMoveBlock `json:"obj"`
 	}
@@ -171,6 +179,30 @@ func TestRefusedInboundMoveSaysWhatTheNodeNeeds(t *testing.T) {
 		_, got = ask(strconv.Itoa(entry.Id)+"/preview", InboundMoveInput{DestinationID: &node.Id})
 		if want := "port 24470 (tcp) already used by inbound 'neighbour' (#" + strconv.Itoa(neighbour.Id) + ") on *"; got.Reason != want {
 			t.Fatalf("preview reason = %q, want %q", got.Reason, want)
+		}
+	})
+	t.Run("what keeps an inbound of a node from this panel is named", func(t *testing.T) {
+		node := pinned(served, "elsewhere", model.ApiScopeNodeAdmin)
+		if err := db.Create(&node).Error; err != nil {
+			t.Fatal(err)
+		}
+		for _, tc := range []struct {
+			port                int
+			stream, msg, reason string
+		}{
+			{24472, `{"network":"tcp","security":"reality","realitySettings":{"target":"127.0.0.1:2053"}}`, "pages.inbounds.move.hostBound", `may not set REALITY target to "127.0.0.1:2053"`},
+			{entry.Port, entry.StreamSettings, "pages.inbounds.move.conflict", "port 24470 (tcp) already used by inbound 'moving' (#" + strconv.Itoa(entry.Id) + ")"},
+		} {
+			there := entry
+			there.Id, there.NodeID, there.Tag = 0, &node.Id, "n9-in-"+strconv.Itoa(tc.port)+"-tcp"
+			there.Port, there.StreamSettings = tc.port, tc.stream
+			if err := db.Create(&there).Error; err != nil {
+				t.Fatal(err)
+			}
+			code, got := ask(strconv.Itoa(there.Id)+"/preview", InboundMoveInput{DestinationID: new(int)})
+			if code != http.StatusConflict || got.Obj != nil || got.Msg != tc.msg || !strings.Contains(got.Reason, tc.reason) {
+				t.Errorf("HTTP %d %+v (obj %+v), want %s because %q", code, got, got.Obj, tc.msg, tc.reason)
+			}
 		}
 	})
 	t.Run("a stopped core is named on either side", func(t *testing.T) {

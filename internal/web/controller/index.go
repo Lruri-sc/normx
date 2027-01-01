@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
+	"github.com/mhsanaei/3x-ui/v3/internal/web/entity"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/middleware"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service/panel"
@@ -144,14 +145,23 @@ func loginFailureReason(err error) string {
 }
 
 func (a *IndexController) logout(c *gin.Context) {
-	user := session.GetLoginUser(c)
+	c.Header("Cache-Control", "no-store")
+	user, err := session.CheckLogin(c)
+	if err == nil && user != nil {
+		err = a.userService.EndLogin(session.LoginID(c))
+	}
+	if err != nil {
+		// The browser keeps its cookie: without it nobody could end the login any more.
+		logger.Warning("Unable to end the session on logout:", err)
+		c.JSON(http.StatusOK, entity.Msg{Msg: I18nWeb(c, "somethingWentWrong"), Reason: "the panel could not end this session"})
+		return
+	}
 	if user != nil {
 		logger.Infof("logged out successfully: username=%q", user.Username)
 	}
 	if err := session.ClearSession(c); err != nil {
 		logger.Warning("Unable to clear session on logout:", err)
 	}
-	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }
 

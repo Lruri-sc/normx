@@ -564,7 +564,6 @@ func testFlatIPReporterLifecycleCommit(t *testing.T, change string) {
 			mutationDone <- nodes.Delete(node.Id)
 		case "endpoint":
 			replacement := node
-			replacement.ApiToken = ""
 			replacement.Port++
 			mutationDone <- nodes.Update(node.Id, &replacement)
 		case "guid":

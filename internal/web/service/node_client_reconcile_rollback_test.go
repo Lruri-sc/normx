@@ -234,7 +234,7 @@ func testNodeRefusedFirstAdoptionKeepsNodeSettings(t *testing.T) {
 		t.Errorf("refused first adoption left %d links and shared UUID %q, want 0 and %q", links, got.UUID, sharedBefore.UUID)
 	}
 	// The node refuses the blob it reported inconsistently, and a failed push keeps it dirty for good.
-	payload, err := svc.buildInboundForNodePush(db, &rows[0])
+	payload, _, err := svc.buildInboundForNodePush(db, &rows[0])
 	if err != nil {
 		t.Fatal(err)
 	}

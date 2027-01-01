@@ -35,6 +35,9 @@ export const json = async <T>(url: string, body: unknown, options?: HttpRequestO
 export const del = async <T>(url: string, options?: HttpRequestOptions) =>
   open<T>(await HttpUtil.delete<T>(ROOT + url, options));
 
+/** Lies outside of the API, as the sign-in does. */
+export const endSession = async () => open(await HttpUtil.post('/logout'));
+
 /** The few routes that take neither a form nor a plain POST. */
 export async function revise<T>(method: 'PATCH' | 'PUT', url: string, body?: unknown): Promise<T> {
   const answer = await httpRequest(method, ROOT + url, body, {

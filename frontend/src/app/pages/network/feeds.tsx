@@ -3,13 +3,22 @@ import { useSearchParams } from 'react-router';
 
 import { act } from '../../api';
 import { useCoreSheet } from '../../data/core';
-import { feedName, newFeed, peekFeed, updateFeeds, useFeeds, useFeedSheet } from '../../data/feeds';
+import {
+  feedName,
+  hasFailed,
+  newFeed,
+  peekFeed,
+  updateFeeds,
+  useFeeds,
+  useFeedSheet,
+} from '../../data/feeds';
 import type { Feed } from '../../data/feeds';
 import { exitName, netOf, useOutside } from '../../data/exits';
+import { plain } from '../../reason';
 import { Several } from '../../ui/form';
 import type { Rows } from '../../ui/form';
 import { ago, clock } from '../../ui/format';
-import { count, join, L, list, NB, post, pre } from '../../ui/lang';
+import { count, join, L, list, NB, post, pre, sentence } from '../../ui/lang';
 import { shaped } from '../../ui/lens';
 import type { Shapes } from '../../ui/lens';
 import { Act, Lede, Line, Note, Spec, Void } from '../../ui/parts';
@@ -75,7 +84,7 @@ const when = (f: Feed) => {
 export function feedState(f: Feed) {
   if (!f.enabled) return L('已停用', 'Disabled');
   if (f.id === undefined) return L('应用后获取', 'Fetched once applied');
-  if (f.lastError) return <span className="bad">{f.lastError}</span>;
+  if (f.lastError) return <span className="bad">{sentence(plain(f.lastError))}</span>;
   return join(
     L(`${f.outboundCount ?? 0}${NB}个出站`, count(f.outboundCount ?? 0, 'outbound')),
     when(f),
@@ -134,7 +143,7 @@ export function FeedsPage() {
       );
     });
   const live = feeds.filter((f) => f.id !== undefined && f.enabled);
-  const bad = live.filter((f) => f.lastError).map(feedName);
+  const bad = live.filter(hasFailed).map(feedName);
   return (
     <Detail
       up="/network"

@@ -10,7 +10,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
+	"reflect"
 	"regexp"
 	"slices"
 	"sort"
@@ -1599,7 +1601,7 @@ func (s *InboundService) AddInboundContext(ctx context.Context, inbound *model.I
 	// Normalize streamSettings based on protocol
 	s.normalizeStreamSettings(inbound)
 	if s.FromNodeSync {
-		if err := validatePushedInbound(inbound, nil); err != nil {
+		if err := validatePushedInbound(database.GetDB(), inbound, nil); err != nil {
 			return inbound, false, err
 		}
 	}
@@ -2483,7 +2485,7 @@ func (s *InboundService) UpdateInboundContext(ctx context.Context, inbound *mode
 		return inbound, false, wirecodec.WithInboundConfigRejection(err, wirecodec.InboundValidationFailed)
 	}
 	if s.FromNodeSync {
-		if err := validatePushedInbound(inbound, oldInbound); err != nil {
+		if err := validatePushedInbound(database.GetDB(), inbound, oldInbound); err != nil {
 			return inbound, false, err
 		}
 	}
@@ -3219,8 +3221,13 @@ func applyInboundUserOps(rt runtime.Runtime, running, next *model.Inbound) bool 
 	return true
 }
 
+// hostsManagedFallbacks reports that the fallback rules of inbound are rows of this panel.
+func hostsManagedFallbacks(inbound *model.Inbound) bool {
+	return inbound != nil && inbound.Id != 0 && (inbound.Protocol == model.VLESS || inbound.Protocol == model.Trojan)
+}
+
 func (s *InboundService) loadManagedFallbacksForBuild(tx *gorm.DB, inbound *model.Inbound) ([]map[string]any, error) {
-	if inbound == nil || inbound.Id == 0 || (inbound.Protocol != model.VLESS && inbound.Protocol != model.Trojan) {
+	if !hostsManagedFallbacks(inbound) {
 		return nil, nil
 	}
 	return s.fallbackService.BuildFallbacksJSON(tx, inbound.Id)
@@ -3245,35 +3252,90 @@ func attachFallbacksToSettings(settings map[string]any, fallbacks []map[string]a
 	settings["fallbacks"] = generic
 }
 
-// A node mirrors this payload into its own DB, so every client must survive:
-// filtering one out makes the node delete it, and the master then mirrors that.
-func (s *InboundService) buildInboundForNodePush(tx *gorm.DB, inbound *model.Inbound) (*model.Inbound, error) {
+// A node mirrors this payload into its own DB, so every client must survive: filtering one out makes the node
+// delete it, and the master then mirrors that. idle are the dests of the rules to an inbound that is off.
+func (s *InboundService) buildInboundForNodePush(tx *gorm.DB, inbound *model.Inbound) (built *model.Inbound, idle []string, err error) {
 	if inbound == nil {
-		return nil, fmt.Errorf("inbound is nil")
+		return nil, nil, fmt.Errorf("inbound is nil")
 	}
-	built := *inbound
-	if err := normalizeVlessFallbacks(&built); err != nil {
-		return nil, err
+	copied := *inbound
+	built = &copied
+	if err := normalizeVlessFallbacks(built); err != nil {
+		return nil, nil, err
 	}
-	fallbacks, err := s.loadManagedFallbacksForBuild(tx, &built)
+	if !hostsManagedFallbacks(built) {
+		return built, nil, nil
+	}
+	rules, idle, err := s.fallbackService.buildFallbacks(tx, built.Id)
+	if err != nil {
+		return nil, nil, err
+	}
+	rules, err = resolveInboundFallbacksForBuild(built, rules)
+	if err != nil || len(rules) == 0 {
+		return built, nil, err
+	}
+	built, err = withFallbacks(built, rules)
+	return built, idle, err
+}
+
+// buildInboundAsHeld is the push that leaves a node with reported: a rule the node does not have is left out, so
+// it stays a difference until the node takes it.
+func (s *InboundService) buildInboundAsHeld(tx *gorm.DB, reported *model.Inbound) (*model.Inbound, error) {
+	built, _, err := s.buildInboundForNodePush(tx, reported)
 	if err != nil {
 		return nil, err
 	}
-	activeFallbacks, err := resolveInboundFallbacksForBuild(&built, fallbacks)
-	if err != nil || len(activeFallbacks) == 0 {
-		return &built, err
-	}
+	held := settingsFallbacks(reported.Settings)
+	return withFallbacksWhere(built, func(rule map[string]any) bool {
+		return slices.ContainsFunc(held, func(r map[string]any) bool { return reflect.DeepEqual(r, rule) })
+	})
+}
+
+// withFallbacks is built with these fallback rules in place of its own.
+func withFallbacks(built *model.Inbound, rules []map[string]any) (*model.Inbound, error) {
 	settings := map[string]any{}
 	if err := json.Unmarshal([]byte(built.Settings), &settings); err != nil {
 		return nil, err
 	}
-	attachFallbacksToSettings(settings, activeFallbacks)
-	modifiedSettings, mErr := json.MarshalIndent(settings, "", "  ")
-	if mErr != nil {
-		return nil, mErr
+	maps.DeleteFunc(settings, func(key string, _ any) bool { return foldKey(key) == "fallbacks" })
+	if len(rules) > 0 {
+		attachFallbacksToSettings(settings, rules)
 	}
-	built.Settings = string(modifiedSettings)
-	return &built, nil
+	encoded, err := json.MarshalIndent(settings, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	changed := *built
+	changed.Settings = string(encoded)
+	return &changed, nil
+}
+
+// withFallbacksWhere is built with only those of its fallback rules that keep takes, and built itself with all.
+func withFallbacksWhere(built *model.Inbound, keep func(rule map[string]any) bool) (*model.Inbound, error) {
+	rules := settingsFallbacks(built.Settings)
+	kept := slices.DeleteFunc(slices.Clone(rules), func(rule map[string]any) bool { return !keep(rule) })
+	if len(kept) == len(rules) {
+		return built, nil
+	}
+	return withFallbacks(built, kept)
+}
+
+func settingsFallbacks(settings string) []map[string]any {
+	var fields struct{ Fallbacks []map[string]any }
+	if json.Unmarshal([]byte(settings), &fields) != nil {
+		return nil
+	}
+	return fields.Fallbacks
+}
+
+// ruleDest is where rule leads, written as a node names it when it refuses the rule.
+func ruleDest(rule map[string]any) string {
+	for key, dest := range rule {
+		if foldKey(key) == "dest" {
+			return fmt.Sprint(dest)
+		}
+	}
+	return ""
 }
 
 // Strips disabled clients on top of the node payload. Safe only because the

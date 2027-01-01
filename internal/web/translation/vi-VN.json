@@ -334,6 +334,7 @@
         "unavailable": "Không thể chuyển. Kiểm tra kết nối và quyền trên các nút.",
         "invalid": "Yêu cầu không hợp lệ hoặc inbound không được hỗ trợ.",
         "conflict": "Inbound hoặc cấu hình phụ thuộc xung đột ở đích.",
+        "hostBound": "Inbound này dùng tài nguyên riêng của máy chủ đang chạy nó, như tệp, socket hoặc địa chỉ cục bộ, hay biến môi trường. Hãy bỏ thiết lập đó, chuyển inbound, rồi thiết lập lại tại đích.",
         "changed": "Inbound đã thay đổi hoặc đang được chuyển."
       },
       "totalDownUp": "Tổng tải lên/tải xuống",

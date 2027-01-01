@@ -26,15 +26,17 @@ export interface ServerDoc {
   allowPrivateAddress: boolean;
   tlsVerifyMode: 'verify' | 'skip' | 'pin' | 'mtls';
   pinnedCertSha256: string;
-  /** Never comes back from the server; `hasApiToken` says there is one. */
+  /** Never comes back from the panel; `tokenOf` is the server the stored one was entered for. */
   apiToken: string;
-  hasApiToken: boolean;
+  tokenOf?: Peer;
   clearApiToken?: boolean;
   inboundSyncMode: 'all' | 'selected';
   inboundTags: string[];
   outboundTag: string;
   enable: boolean;
 }
+/** Who answers, and how sure of it the panel is. */
+type Peer = Pick<ServerDoc, 'scheme' | 'address' | 'port' | 'tlsVerifyMode' | 'pinnedCertSha256'>;
 
 export const freshServer = (): ServerDoc => ({
   id: 0,
@@ -48,30 +50,34 @@ export const freshServer = (): ServerDoc => ({
   tlsVerifyMode: 'verify',
   pinnedCertSha256: '',
   apiToken: '',
-  hasApiToken: false,
   inboundSyncMode: 'all',
   inboundTags: [],
   outboundTag: '',
   enable: true,
 });
-const docOf = (n: NodeRecord): ServerDoc => ({
-  id: n.id,
-  name: n.name ?? '',
-  remark: n.remark ?? '',
-  scheme: n.scheme === 'http' ? 'http' : 'https',
-  address: n.address ?? '',
-  port: n.port ?? 2053,
-  basePath: n.basePath || '/',
-  allowPrivateAddress: Boolean(n.allowPrivateAddress),
-  tlsVerifyMode: n.tlsVerifyMode || 'verify',
-  pinnedCertSha256: n.pinnedCertSha256 ?? '',
-  apiToken: '',
-  hasApiToken: Boolean(n.hasApiToken),
-  inboundSyncMode: n.inboundSyncMode || 'all',
-  inboundTags: n.inboundTags ?? [],
-  outboundTag: n.outboundTag ?? '',
-  enable: n.enable !== false,
-});
+const docOf = (n: NodeRecord): ServerDoc => {
+  const peer: Peer = {
+    scheme: n.scheme === 'http' ? 'http' : 'https',
+    address: n.address ?? '',
+    port: n.port ?? 2053,
+    tlsVerifyMode: n.tlsVerifyMode || 'verify',
+    pinnedCertSha256: n.pinnedCertSha256 ?? '',
+  };
+  return {
+    ...peer,
+    id: n.id,
+    name: n.name ?? '',
+    remark: n.remark ?? '',
+    basePath: n.basePath || '/',
+    allowPrivateAddress: Boolean(n.allowPrivateAddress),
+    apiToken: '',
+    ...(n.hasApiToken && { tokenOf: peer }),
+    inboundSyncMode: n.inboundSyncMode || 'all',
+    inboundTags: n.inboundTags ?? [],
+    outboundTag: n.outboundTag ?? '',
+    enable: n.enable !== false,
+  };
+};
 const bodyOf = (s: ServerDoc) => ({
   id: s.id,
   name: s.name.trim(),
@@ -90,6 +96,36 @@ const bodyOf = (s: ServerDoc) => ({
   ...(s.apiToken.trim() && { apiToken: s.apiToken.trim() }),
   ...(s.clearApiToken && { clearApiToken: true }),
 });
+
+/* ── The stored token ─────────────────────────────── */
+/** One fingerprint is written in hex, with or without colons, or in base64. */
+function printOf(pin: string): string {
+  const written = pin.trim();
+  const hex = written.replaceAll(':', '').toLowerCase();
+  if (/^[\da-f]{64}$/.test(hex)) return hex;
+  try {
+    const bytes = atob(written.replaceAll('-', '+').replaceAll('_', '/'));
+    return Array.from(bytes, (b) => b.charCodeAt(0).toString(16).padStart(2, '0')).join('');
+  } catch {
+    return written;
+  }
+}
+const isPinned = (s: Peer) => s.scheme === 'https' && s.tlsVerifyMode === 'pin';
+const hostOf = (s: Peer) =>
+  s.address
+    .trim()
+    .replace(/^\[|\]$/g, '')
+    .toLowerCase();
+/** The rule the panel goes by (`provesSameServer`): it sends a stored token to no other server. */
+function isSamePeer(before: Peer, now: Peer): boolean {
+  if (isPinned(now)) {
+    return isPinned(before) && printOf(before.pinnedCertSha256) === printOf(now.pinnedCertSha256);
+  }
+  if (hostOf(before) !== hostOf(now) || before.port !== now.port) return false;
+  const unchecked = before.scheme === 'http' || before.tlsVerifyMode === 'skip';
+  return unchecked || (now.scheme === 'https' && now.tlsVerifyMode !== 'skip');
+}
+const keepsToken = (s: ServerDoc) => s.tokenOf !== undefined && isSamePeer(s.tokenOf, s);
 
 /* ── The form’s words ─────────────────────────────── */
 /** `https://fra.example.com:2053/secret/panel/` says four things at once. */
@@ -129,7 +165,7 @@ const LENSES: Lenses = {
     set: (s: ServerDoc, value) => withScheme(s, value as ServerDoc['scheme']),
     clears: ['tlsVerifyMode'],
   },
-  apiToken: secret('apiToken'),
+  apiToken: secret('apiToken', keepsToken),
 };
 export const dressed = (sheet: Sheet<ServerDoc>): Sheet<ServerDoc> => through(sheet, LENSES);
 
@@ -197,14 +233,20 @@ export function wayTroubles(s: ServerDoc): Problems {
 }
 export function serverTroubles(s: ServerDoc): Problems {
   const https = s.scheme === 'https';
-  const token = Boolean(s.apiToken.trim()) || (s.hasApiToken && !s.clearApiToken);
+  const token = Boolean(s.apiToken.trim()) || (keepsToken(s) && !s.clearApiToken);
   const pin = s.pinnedCertSha256.trim();
   return {
     ...wayTroubles(s),
     ...(!s.name.trim() && { name: L('必填项', 'Required') }),
     ...(!token &&
       !(https && s.tlsVerifyMode === 'mtls') && {
-        apiToken: L('请填写令牌', 'Token is required'),
+        apiToken:
+          s.tokenOf && !keepsToken(s)
+            ? L(
+                '地址或证书验证已更改，请重新填写令牌',
+                'The address or certificate check changed. Enter the token again.',
+              )
+            : L('请填写令牌', 'Token is required'),
       }),
     ...(https &&
       s.tlsVerifyMode === 'pin' &&

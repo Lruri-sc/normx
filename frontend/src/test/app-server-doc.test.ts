@@ -17,15 +17,48 @@ const server = (more: Partial<ServerDoc> = {}): ServerDoc => ({
   apiToken: 't',
   ...more,
 });
+const PINNED = { tlsVerifyMode: 'pin', pinnedCertSha256: 'AB:'.repeat(31) + 'ab' } as const;
+const IN_BASE64 = btoa(String.fromCharCode(0xab).repeat(32));
 const rows = (more: Partial<ServerDoc>) => Object.keys(serverTroubles(server(more))).sort();
 
 describe('what another server cannot be reached without', () => {
   it('is a token, unless a certificate stands in for it', () => {
     expect(rows({ apiToken: '' })).toEqual(['apiToken']);
-    expect(rows({ apiToken: '', hasApiToken: true })).toEqual([]);
-    expect(rows({ apiToken: '', hasApiToken: true, clearApiToken: true })).toEqual(['apiToken']);
+    expect(rows({ apiToken: '', tokenOf: server() })).toEqual([]);
+    const cleared = server({ apiToken: '', tokenOf: server(), clearApiToken: true });
+    expect(serverTroubles(cleared)).toEqual({ apiToken: '请填写令牌' });
     expect(rows({ apiToken: '', tlsVerifyMode: 'mtls' })).toEqual([]);
     expect(rows({ apiToken: '', tlsVerifyMode: 'mtls', scheme: 'http' })).toEqual(['apiToken']);
+  });
+
+  // The same answers as provesSameServer on the panel, which refuses what this lets through.
+  it.each<[string, Partial<ServerDoc>, Partial<ServerDoc>, boolean]>([
+    ['another name', {}, { name: '巴黎', basePath: '/x/' }, false],
+    ['another name where nothing is checked', { tlsVerifyMode: 'skip' }, { name: '巴黎' }, false],
+    ['the address in capitals', {}, { address: ' FRA.example.com ' }, false],
+    ['the address in brackets', { address: '2001:db8::1' }, { address: '[2001:db8::1]' }, false],
+    ['another address', {}, { address: 'par.example.com' }, true],
+    ['another port', {}, { port: 2054 }, true],
+    ['no check any more', {}, { tlsVerifyMode: 'skip' }, true],
+    ['no TLS any more', {}, { scheme: 'http', tlsVerifyMode: 'skip' }, true],
+    [
+      'TLS at last',
+      { scheme: 'http', tlsVerifyMode: 'skip' },
+      { scheme: 'https', tlsVerifyMode: 'verify' },
+      false,
+    ],
+    ['a check at last', { tlsVerifyMode: 'skip' }, { tlsVerifyMode: 'verify' }, false],
+    ['a pin for a server that was checked', {}, PINNED, true],
+    ['a pin that was there unused', { ...PINNED, tlsVerifyMode: 'verify' }, PINNED, true],
+    ['the same pin elsewhere', PINNED, { ...PINNED, address: 'par.example.com' }, false],
+    ['the same pin in base64', PINNED, { ...PINNED, pinnedCertSha256: IN_BASE64 }, false],
+    ['another pin', PINNED, { ...PINNED, pinnedCertSha256: 'cd'.repeat(32) }, true],
+    ['the certificate of this panel', {}, { tlsVerifyMode: 'mtls' }, false],
+  ])('is the token once more after %s: %#', (_, was, now, asks) => {
+    const tokenOf = server(was);
+    const troubles = serverTroubles(server({ ...was, ...now, apiToken: '', tokenOf }));
+    expect(troubles).toEqual(asks ? { apiToken: '地址或证书验证已更改，请重新填写令牌' } : {});
+    expect(rows({ ...was, ...now, apiToken: 'its own', tokenOf })).toEqual([]);
   });
 
   it('is leave to use a private address', () => {

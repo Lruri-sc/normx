@@ -57,6 +57,10 @@ export const useFeeds = () => useQuery(feedsQuery);
 const refreshFeeds = () =>
   Promise.all([queryClient.invalidateQueries({ queryKey: KEY }), refreshCore()]);
 
+/** What a panel says of an update that did bring servers, only not all of them. */
+const PARTLY = /^(dropped \d+ outbound|only the first \d+ links)/;
+export const hasFailed = ({ lastError = '', outboundCount }: Feed) =>
+  Boolean(lastError) && !(outboundCount && PARTLY.test(lastError));
 export const feedName = (f: Pick<Feed, 'remark' | 'url'>) =>
   f.remark.trim() ||
   f.url

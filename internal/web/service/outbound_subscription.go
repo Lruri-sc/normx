@@ -10,7 +10,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/url"
 	"reflect"
 	"regexp"
 	"slices"
@@ -25,8 +24,10 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/mhsanaei/3x-ui/v3/internal/openvpn"
+	"github.com/mhsanaei/3x-ui/v3/internal/tuic"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/common"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/link"
+	"github.com/mhsanaei/3x-ui/v3/internal/util/netproxy"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/netsafe"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/outboundcompat"
 	"github.com/mhsanaei/3x-ui/v3/internal/xray"
@@ -190,7 +191,7 @@ func (s *OutboundSubscriptionService) nextDefaultSubPrefix(excludeId int) (strin
 func (s *OutboundSubscriptionService) Create(remark, rawURL, tagPrefix, userAgent string, enabled bool, updateInterval int, allowPrivate, prepend, allowInsecure bool) (*model.OutboundSubscription, error) {
 	cleanURL, err := SanitizePublicHTTPURL(rawURL, allowPrivate)
 	if err != nil {
-		return nil, common.NewError("invalid subscription URL:", WithoutRequestURL(err))
+		return nil, common.NewError("invalid subscription URL:", netsafe.WithoutRequestURL(err))
 	}
 	if cleanURL == "" {
 		return nil, common.NewError("subscription URL is required")
@@ -255,7 +256,7 @@ func (s *OutboundSubscriptionService) Update(id int, remark, rawURL, tagPrefix, 
 	}
 	cleanURL, err := SanitizePublicHTTPURL(rawURL, allowPrivate)
 	if err != nil {
-		return common.NewError("invalid subscription URL:", WithoutRequestURL(err))
+		return common.NewError("invalid subscription URL:", netsafe.WithoutRequestURL(err))
 	}
 	if cleanURL == "" {
 		return common.NewError("subscription URL is required")
@@ -415,34 +416,57 @@ func (s *OutboundSubscriptionService) RefreshAllEnabled() (refreshed, changed in
 	return refreshed, changed, nil
 }
 
-// subscriptionFetchClient builds the HTTP client used to fetch a subscription.
-// A configured panel egress proxy dials the loopback SOCKS bridge (xray handles
-// the real egress), so its localhost dial must not be SSRF-blocked. A direct
-// fetch dials the target itself and re-resolves the hostname at dial time, so it
-// goes through the SSRF-guarded dialer, which resolves, checks and dials the same
-// IP atomically — closing the DNS-rebinding gap left by validating the hostname
-// separately from the dial.
+// subscriptionFetchClient builds the HTTP client used to fetch a subscription. Whoever connects also checks the
+// address, on the connection it makes: this panel, or Xray when the panel is pinned to an outbound.
 func (s *OutboundSubscriptionService) subscriptionFetchClient(timeout time.Duration, allowInsecure bool) *http.Client {
-	var client *http.Client
-	if bridge, err := s.settingService.PanelEgressProxyURL(); bridge != "" || err != nil {
-		client = s.settingService.NewProxiedHTTPClient(timeout)
-	} else {
-		client = &http.Client{
-			Timeout:   timeout,
-			Transport: &http.Transport{DialContext: netsafe.SSRFGuardedDialContext},
+	bridge, err := s.settingService.PanelEgressProxyURL()
+	if err != nil {
+		return &http.Client{Timeout: timeout, Transport: refusedTransport{err}}
+	}
+	client := &http.Client{
+		Timeout:   timeout,
+		Transport: &http.Transport{DialContext: netsafe.SSRFGuardedDialContext},
+	}
+	if bridge != "" {
+		if client, err = netproxy.NewHTTPClient(bridge, timeout); err != nil {
+			return &http.Client{Timeout: timeout, Transport: refusedTransport{err}}
 		}
 	}
-	if allowInsecure {
-		if tr, ok := client.Transport.(*http.Transport); ok && tr != nil {
-			cloned := tr.Clone()
-			if cloned.TLSClientConfig == nil {
-				cloned.TLSClientConfig = &tls.Config{}
+	if transport, ok := client.Transport.(*http.Transport); ok {
+		if bridge != "" {
+			// A proxy from the environment would look the name up in place of Xray.
+			transport.Proxy = nil
+			transport.DialContext = dialPublicEgress(transport.DialContext)
+		}
+		if allowInsecure {
+			if transport.TLSClientConfig == nil {
+				transport.TLSClientConfig = &tls.Config{}
 			}
-			cloned.TLSClientConfig.InsecureSkipVerify = true
-			client.Transport = cloned
+			transport.TLSClientConfig.InsecureSkipVerify = true
 		}
 	}
 	return client
+}
+
+type dialContextFunc func(ctx context.Context, network, addr string) (net.Conn, error)
+
+// dialPublicEgress sends a request through the bridge that reaches public addresses only, unless the request
+// allows private ones: those take the panel's ordinary bridge.
+func dialPublicEgress(ordinary dialContextFunc) dialContextFunc {
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if netsafe.AllowPrivateFromContext(ctx) {
+			return ordinary(ctx, network, addr)
+		}
+		target, err := tuic.ParseAddress(addr)
+		if err != nil {
+			return nil, err
+		}
+		bridge := egressBridgeAddress(PanelEgressPublicInboundTag)
+		if bridge == "" {
+			return nil, ErrNodeEgressDown
+		}
+		return (&tuic.Relay{Addr: bridge}).DialTCP(ctx, PanelEgressPublicInboundTag, target)
+	}
 }
 
 // subscriptionFetch is what one download of a subscription produces, before it is stored.
@@ -562,7 +586,7 @@ func (s *OutboundSubscriptionService) fetchOutbounds(sub *model.OutboundSubscrip
 	// subscription was explicitly created with AllowPrivate.
 	cleanURL, err := SanitizePublicHTTPURL(sub.Url, sub.AllowPrivate)
 	if err != nil {
-		return nil, WithoutRequestURL(err)
+		return nil, netsafe.WithoutRequestURL(err)
 	}
 	if cleanURL == "" {
 		return nil, common.NewError("subscription has no valid URL")
@@ -590,7 +614,7 @@ func (s *OutboundSubscriptionService) fetchOutbounds(sub *model.OutboundSubscrip
 	reqCtx := netsafe.ContextWithAllowPrivate(context.Background(), sub.AllowPrivate)
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, cleanURL, nil)
 	if err != nil {
-		return nil, WithoutRequestURL(err)
+		return nil, netsafe.WithoutRequestURL(err)
 	}
 	userAgent := strings.TrimSpace(sub.UserAgent)
 	if userAgent == "" {
@@ -604,7 +628,7 @@ func (s *OutboundSubscriptionService) fetchOutbounds(sub *model.OutboundSubscrip
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, WithoutRequestURL(err)
+		return nil, netsafe.WithoutRequestURL(err)
 	}
 	defer resp.Body.Close()
 
@@ -718,19 +742,6 @@ func spendXMCBudget(outbound any, budget *int) bool {
 	}
 	*budget -= n
 	return true
-}
-
-// WithoutRequestURL keeps only the host of the URL net/url and net/http quote in their
-// errors: a subscription URL is a credential, and these errors are logged and stored.
-func WithoutRequestURL(err error) error {
-	var urlErr *url.Error
-	if !errors.As(err, &urlErr) {
-		return err
-	}
-	if u, parseErr := url.Parse(urlErr.URL); parseErr == nil && u.Host != "" {
-		return fmt.Errorf("%s %s: %w", urlErr.Op, u.Host, urlErr.Err)
-	}
-	return fmt.Errorf("%s: %w", urlErr.Op, urlErr.Err)
 }
 
 // forceUserspaceWireguard keeps a provider's wireguard fields off the host: the kernel
@@ -1112,9 +1123,53 @@ func xrayPortsFromTemplate(tmpl string) []string {
 	return ports
 }
 
-// internalDialTarget says why a subscription outbound must not be loaded, or "". Keys
-// match at any depth (xhttp downloadSettings is a second server) and case-folded like the core.
+// internalDialTarget says why a subscription outbound must not be loaded, or "".
 func internalDialTarget(outbound any, allowPrivate bool, ownPorts []string) string {
+	if reason := internalKeyTarget(outbound, allowPrivate, ownPorts); reason != "" {
+		return reason
+	}
+	ob, _ := outbound.(map[string]any)
+	stream, err := json.Marshal(ob["streamSettings"])
+	if err != nil {
+		return "its stream settings cannot be read"
+	}
+	targets := xray.ReadStreamTargets(stream)
+	for _, server := range targets.Servers {
+		if reason := internalServer(server, allowPrivate, ownPorts); reason != "" {
+			return reason
+		}
+	}
+	if allowPrivate {
+		return ""
+	}
+	if targets.MapsRouterPort {
+		return "it opens a port on the local router and allowPrivate is off"
+	}
+	for _, network := range targets.Networks {
+		if netsafe.HoldsBlockedIP(network) {
+			return fmt.Sprintf("it connects to the private/internal network %s and allowPrivate is off", network)
+		}
+	}
+	return ""
+}
+
+// internalServer judges one server, with or without a port, that the core would connect to.
+func internalServer(server string, allowPrivate bool, ownPorts []string) string {
+	if _, port, err := net.SplitHostPort(strings.TrimSpace(server)); err == nil {
+		// A dialer reads "+80" and "080" as 80.
+		if number, err := strconv.Atoi(port); err == nil && slices.Contains(ownPorts, strconv.Itoa(number)) {
+			return "its port belongs to Xray's own API or metrics listener"
+		}
+	}
+	if !allowPrivate && namesInternalHost(server) {
+		return fmt.Sprintf("it connects to the private/internal address %.64q and allowPrivate is off", server)
+	}
+	return ""
+}
+
+// internalKeyTarget looks at the outbound's own servers. Keys match at any depth (xhttp
+// downloadSettings is a second server) and case-folded like the core.
+func internalKeyTarget(outbound any, allowPrivate bool, ownPorts []string) string {
 	switch v := outbound.(type) {
 	case map[string]any:
 		for key, child := range v {
@@ -1134,20 +1189,17 @@ func internalDialTarget(outbound any, allowPrivate bool, ownPorts []string) stri
 				if !isText {
 					break
 				}
-				if _, port, err := net.SplitHostPort(strings.TrimSpace(text)); err == nil && slices.Contains(ownPorts, port) {
-					return "its port belongs to Xray's own API or metrics listener"
-				}
-				if !allowPrivate && namesInternalHost(text) {
-					return fmt.Sprintf("it connects to the private/internal address %.64q and allowPrivate is off", text)
+				if reason := internalServer(text, allowPrivate, ownPorts); reason != "" {
+					return reason
 				}
 			}
-			if reason := internalDialTarget(child, allowPrivate, ownPorts); reason != "" {
+			if reason := internalKeyTarget(child, allowPrivate, ownPorts); reason != "" {
 				return reason
 			}
 		}
 	case []any:
 		for _, child := range v {
-			if reason := internalDialTarget(child, allowPrivate, ownPorts); reason != "" {
+			if reason := internalKeyTarget(child, allowPrivate, ownPorts); reason != "" {
 				return reason
 			}
 		}

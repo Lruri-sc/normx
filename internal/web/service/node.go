@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"crypto/tls"
@@ -25,6 +26,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/common"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/json_util"
+	"github.com/mhsanaei/3x-ui/v3/internal/util/netproxy"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/netsafe"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/version"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/wirecodec"
@@ -75,6 +77,20 @@ type NodeService struct{}
 // certificate and returns the leaf certificate's SHA-256 as base64, so the UI
 // can offer a "fetch and pin current certificate" action.
 func (s *NodeService) FetchCertFingerprint(ctx context.Context, n *model.Node) (string, error) {
+	if n.OutboundTag == "" {
+		return fetchCertFingerprint(ctx, n, "")
+	}
+	var fingerprint string
+	var err error
+	if refused := s.withOutboundBridge(n.Id, n.OutboundTag, func(proxyURL string) {
+		fingerprint, err = fetchCertFingerprint(ctx, n, proxyURL)
+	}); refused != nil {
+		return "", refused
+	}
+	return fingerprint, err
+}
+
+func fetchCertFingerprint(ctx context.Context, n *model.Node, proxyURL string) (string, error) {
 	addr, err := netsafe.NormalizeHost(n.Address)
 	if err != nil {
 		return "", err
@@ -100,18 +116,23 @@ func (s *NodeService) FetchCertFingerprint(ctx context.Context, n *model.Node) (
 	if err != nil {
 		return "", err
 	}
-	client := &http.Client{
-		Transport: &http.Transport{
-			DialContext:     netsafe.SSRFGuardedDialContext,
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, // lgtm[go/disabled-certificate-check]
-		},
-		// The pin must be the certificate of the host asked, not of wherever it redirects.
-		CheckRedirect: runtime.NoCrossHostRedirect,
+	client := &http.Client{Transport: &http.Transport{DialContext: netsafe.SSRFGuardedDialContext}}
+	if proxyURL != "" {
+		if client, err = netproxy.NewHTTPClient(proxyURL, 0); err != nil {
+			return "", err
+		}
 	}
+	transport, ok := client.Transport.(*http.Transport)
+	if !ok {
+		return "", common.NewError("the connection outbound cannot read a certificate")
+	}
+	transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} // lgtm[go/disabled-certificate-check]
+	// The pin must be the certificate of the host asked, not of wherever it redirects.
+	client.CheckRedirect = runtime.NoCrossHostRedirect
 	defer client.CloseIdleConnections()
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", err
+		return "", netsafe.WithoutRequestURL(err)
 	}
 	defer resp.Body.Close()
 	if resp.TLS == nil || len(resp.TLS.PeerCertificates) == 0 {
@@ -413,14 +434,14 @@ func (s *NodeService) Update(id int, in *model.Node) error {
 	if err := db.Where("id = ?", id).First(existing).Error; err != nil {
 		return err
 	}
-	// Blank means keep the hidden stored token; non-blank values are encrypted.
-	apiToken := existing.ApiToken
+	var apiToken string
 	if in.ApiToken != "" {
-		enc, eerr := nodetoken.Encrypt(id, in.ApiToken)
-		if eerr != nil {
-			return eerr
-		}
-		apiToken = enc
+		apiToken, err = nodetoken.Encrypt(id, in.ApiToken)
+	} else {
+		apiToken, err = keptNodeToken(existing, in)
+	}
+	if err != nil {
+		return err
 	}
 	updates := map[string]any{
 		"name":                  in.Name,
@@ -470,15 +491,16 @@ func (s *NodeService) UpdateFromRequest(id int, req *NodeMutationRequest) error 
 	if err := db.Where("id = ?", id).First(existing).Error; err != nil {
 		return err
 	}
-	apiToken := existing.ApiToken
+	apiToken := ""
 	switch {
 	case req.ClearApiToken:
-		apiToken = ""
 	case req.ApiToken != nil:
 		apiToken, err = nodetoken.Encrypt(id, *req.ApiToken)
-		if err != nil {
-			return err
-		}
+	default:
+		apiToken, err = keptNodeToken(existing, in)
+	}
+	if err != nil {
+		return err
 	}
 	if apiToken == "" && in.Enable && in.TlsVerifyMode != "mtls" {
 		return common.NewError("apiToken is required unless mtls is enabled")
@@ -550,31 +572,56 @@ func NodeRouteChanged(old, next *model.Node) bool {
 		old.OutboundTag != next.OutboundTag
 }
 
+// keptNodeToken is the token that stored, saved as next, keeps. It was entered for one server and goes to no
+// other; mtls works without one.
+func keptNodeToken(stored, next *model.Node) (string, error) {
+	switch {
+	case stored.ApiToken == "" || provesSameServer(stored, next):
+		return stored.ApiToken, nil
+	case next.TlsVerifyMode == "mtls":
+		return "", nil
+	default:
+		return "", common.NewError("the stored API token belongs to the server it was entered for: enter the API token of this one")
+	}
+}
+
+// provesSameServer reports that whoever answers next is as surely the server of stored as before the edit. A pin
+// names its server at any address, so a new one is taken only along with the token.
+func provesSameServer(stored, next *model.Node) bool {
+	isPinned := func(n *model.Node) bool { return n.Scheme == "https" && n.TlsVerifyMode == "pin" }
+	if isPinned(next) {
+		pinned, err := runtime.DecodeCertPin(stored.PinnedCertSha256)
+		given, givenErr := runtime.DecodeCertPin(next.PinnedCertSha256)
+		return isPinned(stored) && err == nil && givenErr == nil && bytes.Equal(pinned, given)
+	}
+	if !strings.EqualFold(stored.Address, next.Address) || stored.Port != next.Port {
+		return false
+	}
+	unchecked := stored.Scheme != "https" || stored.TlsVerifyMode == "skip"
+	return unchecked || next.Scheme == "https" && (next.TlsVerifyMode == "verify" || next.TlsVerifyMode == "mtls")
+}
+
 func (s *NodeService) RuntimeNodeFromRequest(id int, req *NodeMutationRequest) (*model.Node, error) {
 	if err := req.validateCredentials(id == 0); err != nil {
 		return nil, err
 	}
-	var n *model.Node
+	var stored *model.Node
 	if id > 0 {
-		existing, err := s.GetById(id)
-		if err != nil {
+		var err error
+		if stored, err = s.GetById(id); err != nil {
 			return nil, err
 		}
-		n = existing
-	} else {
-		n = &model.Node{}
 	}
-	overlay := req.toNode()
-	overlay.Id = id
-	if req.ApiToken == nil {
-		overlay.ApiToken = n.ApiToken
-	}
-	if req.ClearApiToken {
-		overlay.ApiToken = ""
-	}
-	*n = *overlay
+	n := req.toNode()
+	n.Id = id
 	if err := s.normalize(n); err != nil {
 		return nil, err
+	}
+	if stored != nil && req.ApiToken == nil && !req.ClearApiToken {
+		var err error
+		if n.ApiToken, err = keptNodeToken(stored, n); err != nil {
+			return nil, err
+		}
 	}
 	if n.ApiToken == "" && n.Enable && n.TlsVerifyMode != "mtls" {
 		return nil, common.NewError("apiToken is required unless mtls is enabled")
@@ -668,9 +715,7 @@ func (s *NodeService) GetRemoteInboundOptions(ctx context.Context, n *model.Node
 	return options, err
 }
 
-// staticEgressResolver hands a fixed proxy URL to runtime.NewRemote. An empty
-// string yields a direct connection, so it doubles as the graceful fallback
-// when a temporary bridge can't be built.
+// staticEgressResolver hands the proxy URL of a temporary bridge to runtime.NewRemote.
 type staticEgressResolver string
 
 func (r staticEgressResolver) NodeEgressProxyURL(int, string) (string, error) {
@@ -1533,10 +1578,6 @@ func (s *NodeService) ProbeWithOutbound(ctx context.Context, n *model.Node, outb
 	var patch HeartbeatPatch
 	var err error
 	if refused := s.withOutboundBridge(n.Id, outboundTag, func(proxyURL string) {
-		if proxyURL == "" {
-			patch, err = s.Probe(ctx, n)
-			return
-		}
 		patch, err = s.probe(ctx, n, proxyURL, false)
 	}); refused != nil {
 		return HeartbeatPatch{LastHeartbeat: time.Now().Unix(), LastError: refused.Error()}, refused
@@ -1544,22 +1585,15 @@ func (s *NodeService) ProbeWithOutbound(ctx context.Context, n *model.Node, outb
 	return patch, err
 }
 
-// withOutboundBridge stands up a temporary loopback SOCKS5 inbound in the
-// running Xray, routes it through outboundTag, and runs fn with the bridge's
-// proxy URL before tearing it down. It is used to reach a node through its
-// connection outbound before the persistent egress bridge has been injected
-// into the config (e.g. while the node is still being added or edited). When
-// Xray isn't running or the bridge can't be built, fn runs with an empty
-// proxyURL so callers fall back to a direct connection.
+// withOutboundBridge runs fn with the URL of a temporary SOCKS5 bridge to outboundTag in the running Xray, for a node
+// that has none in the config yet, as while it is added or edited. Without one fn does not run.
 func (s *NodeService) withOutboundBridge(nodeID int, outboundTag string, fn func(proxyURL string)) error {
-	// Checked before fn, whose direct fallback would bypass a pin to a disabled outbound.
 	if err := refuseLostEgress(outboundTag); err != nil {
 		return err
 	}
 	bridge := openOutboundBridge(nodeID, outboundTag)
 	if bridge == nil {
-		fn("")
-		return nil
+		return refuseWithoutBridge(outboundTag)
 	}
 	defer bridge.close()
 	fn(bridge.proxyURL)
@@ -1739,6 +1773,8 @@ func (s *NodeService) probe(ctx context.Context, n *model.Node, proxyURL string,
 	start := time.Now()
 	resp, err := client.Do(req)
 	if err != nil {
+		// Stored, shown and sent with alerts, while the base path is what hides the node's panel.
+		err = netsafe.WithoutRequestURL(err)
 		patch.LastError = err.Error()
 		return patch, err
 	}
@@ -1783,7 +1819,7 @@ func (s *NodeService) probe(ctx context.Context, n *model.Node, proxyURL string,
 			return patch, perr
 		}
 		if !pbEnv.Success {
-			patch.LastError = "remote returned success=false: " + pbEnv.Msg
+			patch.LastError = "remote returned success=false: " + common.TruncateStatusText(pbEnv.Msg)
 			return patch, errors.New(patch.LastError)
 		}
 		pbResp := pbEnv.GetServerStatus()
@@ -1832,7 +1868,7 @@ func (s *NodeService) probe(ctx context.Context, n *model.Node, proxyURL string,
 			return patch, err
 		}
 		if !envelope.Success {
-			patch.LastError = "remote returned success=false: " + envelope.Msg
+			patch.LastError = "remote returned success=false: " + common.TruncateStatusText(envelope.Msg)
 			return patch, errors.New(patch.LastError)
 		}
 		// A panel that has not sampled its status yet answers success with a null
@@ -1876,7 +1912,7 @@ func (s *NodeService) probe(ctx context.Context, n *model.Node, proxyURL string,
 	}
 	patch.XrayVersion = xrayVersion
 	patch.XrayState = xrayState
-	patch.XrayError = xrayError
+	patch.XrayError = common.TruncateStatusText(xrayError)
 	patch.PanelVersion = panelVersion
 	if len(panelGuid) > maxPanelGuidLen {
 		patch.LastError = fmt.Sprintf("remote panel reported a %d-byte panelGuid", len(panelGuid))

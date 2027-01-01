@@ -5,9 +5,9 @@ import { liveStatus } from '@/api/queries/useStatusQuery';
 import { keys } from '@/api/queryKeys';
 import type { Status } from '@/models/status';
 import { queryClient } from '@/queryClient';
-import { HttpUtil, PromiseUtil } from '@/utils';
+import { PromiseUtil } from '@/utils';
 
-import { get, post } from '../api';
+import { act, endSession, get, post } from '../api';
 import { told } from '../told';
 import { discard } from '../ui/sheet';
 
@@ -72,9 +72,10 @@ export function toSignIn() {
   discard();
   window.location.replace(withBasePath('/'));
 }
+/** If the panel could not end the session, it runs on, and so does this page. */
 export async function signOut() {
-  await HttpUtil.post('/logout');
-  toSignIn();
+  const { ok } = await act('signout', endSession);
+  if (ok) toSignIn();
 }
 /** Puts a backup in place of everything here, and says whether the panel came back where it was. */
 export async function restoreFrom(file: File, keepHostSettings: boolean) {

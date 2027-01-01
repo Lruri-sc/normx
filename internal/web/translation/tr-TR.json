@@ -334,6 +334,7 @@
         "unavailable": "Taşıma yapılamadı. Düğüm bağlantılarını ve izinleri kontrol edin.",
         "invalid": "Geçersiz istek veya desteklenmeyen giriş.",
         "conflict": "Giriş veya bağımlılıkları hedefle çakışıyor.",
+        "hostBound": "Giriş, çalıştığı sunucuya ait bir şey kullanıyor; örneğin yerel bir dosya, soket veya adres ya da bir ortam değişkeni. Bu ayarı kaldırın, girişi taşıyın ve hedefte yeniden ayarlayın.",
         "changed": "Giriş değişti ya da taşınıyor."
       },
       "totalDownUp": "Toplam Gönderilen/Alınan",

@@ -63,14 +63,12 @@ func (s *FallbackService) GetParentForChild(childId int) (*model.InboundFallback
 // SetByMaster replaces the master's entire fallback list atomically.
 func (s *FallbackService) SetByMaster(masterId int, items []FallbackInput) error {
 	return runSerializedTx(func(tx *gorm.DB) error {
-		if len(items) > 0 {
-			var master model.Inbound
-			if err := tx.First(&master, masterId).Error; err != nil {
-				return err
-			}
-			if !inboundCanHostFallbacks(&master) {
-				return fmt.Errorf("inbound %d cannot host fallbacks: use TCP with TLS/REALITY and disable VLESS decryption first", masterId)
-			}
+		var master model.Inbound
+		if err := tx.First(&master, masterId).Error; err != nil {
+			return err
+		}
+		if len(items) > 0 && !inboundCanHostFallbacks(&master) {
+			return fmt.Errorf("inbound %d cannot host fallbacks: use TCP with TLS/REALITY and disable VLESS decryption first", masterId)
 		}
 		if err := tx.Where("master_id = ?", masterId).Delete(&model.InboundFallback{}).Error; err != nil {
 			return err
@@ -104,7 +102,10 @@ func (s *FallbackService) SetByMaster(masterId int, items []FallbackInput) error
 		if err != nil {
 			return err
 		}
-		return checkFallbacksBuild(built)
+		if err := checkFallbacksBuild(built); err != nil || master.NodeID == nil {
+			return err
+		}
+		return (&NodeService{}).MarkNodeDirtyTx(tx, *master.NodeID)
 	})
 }
 
@@ -140,19 +141,39 @@ func fallbackDest(child *model.Inbound) string {
 	return net.JoinHostPort(listen, strconv.Itoa(child.Port))
 }
 
+// hostsOnNode are the inbounds of the node that have fallback rules on this panel.
+func (s *FallbackService) hostsOnNode(tx *gorm.DB, nodeID int) (map[int]struct{}, error) {
+	var ids []int
+	if err := tx.Model(&model.InboundFallback{}).Distinct("master_id").
+		Where("master_id IN (?)", tx.Model(&model.Inbound{}).Select("id").Where("node_id = ?", nodeID)).
+		Pluck("master_id", &ids).Error; err != nil {
+		return nil, err
+	}
+	hosts := make(map[int]struct{}, len(ids))
+	for _, id := range ids {
+		hosts[id] = struct{}{}
+	}
+	return hosts, nil
+}
+
 func (s *FallbackService) BuildFallbacksJSON(tx *gorm.DB, masterId int) ([]map[string]any, error) {
+	all, _, err := s.buildFallbacks(tx, masterId)
+	return all, err
+}
+
+// buildFallbacks also gives the dests that the rules take from a child that is off.
+func (s *FallbackService) buildFallbacks(tx *gorm.DB, masterId int) (all []map[string]any, idle []string, err error) {
 	if tx == nil {
 		tx = database.GetDB()
 	}
 	var rows []model.InboundFallback
-	err := tx.Where("master_id = ?", masterId).
+	if err := tx.Where("master_id = ?", masterId).
 		Order("sort_order ASC, id ASC").
-		Find(&rows).Error
-	if err != nil {
-		return nil, err
+		Find(&rows).Error; err != nil {
+		return nil, nil, err
 	}
 	if len(rows) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 
 	childIds := make([]int, 0, len(rows))
@@ -161,14 +182,14 @@ func (s *FallbackService) BuildFallbacksJSON(tx *gorm.DB, masterId int) ([]map[s
 	}
 	var children []model.Inbound
 	if err := tx.Where("id IN ?", childIds).Find(&children).Error; err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	byId := make(map[int]*model.Inbound, len(children))
 	for i := range children {
 		byId[children[i].Id] = &children[i]
 	}
 
-	out := make([]map[string]any, 0, len(rows))
+	all = make([]map[string]any, 0, len(rows))
 	for _, r := range rows {
 		dest := strings.TrimSpace(r.Dest)
 		xver := r.Xver
@@ -177,7 +198,9 @@ func (s *FallbackService) BuildFallbacksJSON(tx *gorm.DB, masterId int) ([]map[s
 			if !ok {
 				continue
 			}
-			dest = fallbackDest(child)
+			if dest = fallbackDest(child); !child.Enable {
+				idle = append(idle, dest)
+			}
 			// A child that accepts PROXY protocol rejects a fallback without the header (#6835);
 			// deriving it here keeps the row right through either order of toggling.
 			if xver == 0 && acceptsProxyProtocol(child.StreamSettings) {
@@ -199,9 +222,9 @@ func (s *FallbackService) BuildFallbacksJSON(tx *gorm.DB, masterId int) ([]map[s
 		if xver > 0 {
 			entry["xver"] = xver
 		}
-		out = append(out, entry)
+		all = append(all, entry)
 	}
-	return out, nil
+	return all, idle, nil
 }
 
 // HasDerivedFallbackTo reports whether a master's fallback takes its dest and xver from childId.

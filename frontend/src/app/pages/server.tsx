@@ -208,7 +208,12 @@ const syncing = (s: ServerDoc, far: FarEntry[] | undefined, ways: Option[]): Row
       'pick',
       ['连接使用的出站', 'Outbound for the connection'],
       '',
-      null,
+      s.outboundTag
+        ? [
+            '不会改为直连，本机 Xray 停止时无法连接该服务器',
+            'Never connects directly, so the server is out of reach while Xray is stopped here',
+          ]
+        : null,
       [['', ['直连', 'Direct']], ...ways],
     ],
   ];

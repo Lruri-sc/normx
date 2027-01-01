@@ -1,4 +1,4 @@
-import { join, L, list, T } from './ui/lang';
+import { count, join, L, list, T } from './ui/lang';
 import type { Pair } from './ui/lang';
 
 /** What the panel's own checks say, written for its log and in English only. `found` is what the
@@ -27,6 +27,18 @@ function errand(consumer: string): string {
     ? L('Geo 数据更新', 'geo data updates')
     : L('面板出站', 'the panel’s own traffic');
 }
+
+/** What an inbound has of its server: the panel's word for it, and the name its form gives it. */
+const LOCAL: Record<string, Pair> = {
+  'REALITY target': ['目标网站', 'Target'],
+  masterKeyLog: ['主密钥日志', 'Master key log'],
+  echConfigList: ['ECH 配置', 'ECH config'],
+  'hysteria masquerade': ['伪装', 'Masquerade'],
+  'xdrive service': ['存储服务', 'Storage service'],
+  finalmask: ['Realm', 'Realm'],
+  'fallback dest': ['回落', 'Fallbacks'],
+  'domainFronting ip': ['回落地址', 'Fallback address'],
+};
 
 type Hurdles = Record<string, readonly [RegExp, Pair]>;
 /** What keeps AmneziaWG out of the system kernel: the server's words for it, and what to do. */
@@ -112,6 +124,11 @@ export const SAID: readonly (readonly [RegExp, Words])[] = [
   [
     /^unsupported or invalid share link #(\d+)/,
     ([at]) => L(`第 ${at} 条链接无法识别`, `link ${at} isn’t recognized`),
+  ],
+  // Signing out
+  [
+    /^the panel could not end this session/,
+    same('退出失败，请重试', 'you couldn’t be signed out. Try again.'),
   ],
   // Backups; what is wrong with one may be a port, so these come before the entrances.
   [
@@ -246,6 +263,19 @@ export const SAID: readonly (readonly [RegExp, Words])[] = [
   ],
   [/^invalid inbound move plan/, same('不支持迁移此类入站', 'this type of inbound can’t be moved')],
   [
+    /^the inbound uses something of the server it runs on(?:[^]*?(?:may not set (.+?) to |(environment variables)))?/,
+    ([field, variables]) => {
+      const named = LOCAL[field] && `“${T(LOCAL[field])}”`;
+      const what = variables
+        ? L('环境变量', 'an environment variable it uses')
+        : named || L('部分设置', 'one of its settings');
+      return L(
+        `该入站的${what}仅在原服务器上有效，请先修改，迁移后再重新设置`,
+        `${what} only works on the server the inbound is on now. Change it first, and set it again after the move.`,
+      );
+    },
+  ],
+  [
     /^inbound move (?:resource is reserved|step already has a live dispatch)/,
     same('该入站正在迁移', 'this inbound is already being moved'),
   ],
@@ -292,6 +322,20 @@ export const SAID: readonly (readonly [RegExp, Words])[] = [
     same('地址无效', 'invalid address'),
   ],
   [/^http (\d{3})$/, ([code]) => L(`对方返回 HTTP ${code}`, `the server returned HTTP ${code}`)],
+  [
+    /^dropped (\d+) outbound\(s\): (.*?): ([^]+)/,
+    ([n, tag, cause]) => {
+      const why = /allowPrivate is off/.test(cause)
+        ? L('需允许内网地址', ' needs private addresses to be allowed')
+        : /its port belongs to Xray's own/.test(cause)
+          ? L('使用了 Xray 自身的端口', ' uses one of Xray’s own ports')
+          : L(`无效，${last(cause)}`, ` is invalid: ${last(cause)}`);
+      return L(
+        `已忽略 ${n} 个出站：“${tag}”${why}`,
+        `${count(Number(n), 'outbound')} skipped: “${tag}”${why}`,
+      );
+    },
+  ],
   [
     /outbound subscription response body exceeds/,
     same('返回的内容过大', 'the response is too large'),
@@ -365,6 +409,26 @@ export const SAID: readonly (readonly [RegExp, Words])[] = [
     same('该 PIA 服务器拒绝了密钥，请更换', 'this PIA server rejected the key. Choose another.'),
   ],
   // Servers
+  [
+    /^the stored API token belongs to the server it was entered for/,
+    same(
+      '地址或证书验证已更改，请重新填写令牌',
+      'the address or certificate check changed. Enter the token again.',
+    ),
+  ],
+  [
+    /(?:outbound "(.+?)" is refused: )?Xray on this panel is not running or has no such outbound/,
+    ([name]) =>
+      name
+        ? L(
+            `本机 Xray 未运行，或出站“${name}”不可用`,
+            `Xray isn’t running on this server, or the outbound “${name}” is unavailable`,
+          )
+        : L(
+            '本机 Xray 未运行，或所选出站不可用',
+            'Xray isn’t running on this server, or the outbound is unavailable',
+          ),
+  ],
   [/^node "(.*?)" (?:runs panel|has not reported its panel version)/, FAR_TOO_OLD],
   [/^node (.+?) does not support/, FAR_TOO_OLD],
   [

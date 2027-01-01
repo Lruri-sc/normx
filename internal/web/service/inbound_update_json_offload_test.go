@@ -148,7 +148,7 @@ func TestBuildRuntimeInboundFromSnapshotParity(t *testing.T) {
 		}
 
 		// Fallbacks attached for local runtime must match buildInboundForNodePush.
-		nodePushBuilt, err := svc.buildInboundForNodePush(db, ib)
+		nodePushBuilt, _, err := svc.buildInboundForNodePush(db, ib)
 		if err != nil {
 			t.Fatalf("buildInboundForNodePush: %v", err)
 		}
@@ -196,7 +196,7 @@ func TestBuildRuntimeInboundFromSnapshotParity(t *testing.T) {
 		if _, err := buildRuntimeInboundFromSnapshot(&encrypted, snap); !errors.Is(err, wirecodec.InboundFallbackInvalid) || !strings.Contains(err.Error(), "server decryption") {
 			t.Fatalf("buildRuntimeInboundFromSnapshot conflict err = %v, want InboundFallbackInvalid with server decryption", err)
 		}
-		if _, err := svc.buildInboundForNodePush(db, &encrypted); !errors.Is(err, wirecodec.InboundFallbackInvalid) || !strings.Contains(err.Error(), "server decryption") {
+		if _, _, err := svc.buildInboundForNodePush(db, &encrypted); !errors.Is(err, wirecodec.InboundFallbackInvalid) || !strings.Contains(err.Error(), "server decryption") {
 			t.Fatalf("buildInboundForNodePush conflict err = %v, want InboundFallbackInvalid with server decryption", err)
 		}
 	})

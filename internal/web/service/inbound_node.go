@@ -16,6 +16,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/database/inboundmove"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
+	"github.com/mhsanaei/3x-ui/v3/internal/util/wirecodec"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/runtime"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/snapshotdiag"
 	"github.com/mhsanaei/3x-ui/v3/internal/xray"
@@ -199,8 +200,12 @@ func (s *InboundService) reconcileNode(ctx context.Context, rt *runtime.Remote, 
 	start, saveCursor := rt.BeginInboundReconcile(inbounds)
 	resumeID := 0
 	pushDB := db.WithContext(pushCtx)
-	for offset := range inbounds {
-		ib := inbounds[(start+offset)%len(inbounds)]
+	// An unknown order holds nothing back: a fallback sent too early is refused and stays owed.
+	hosts, err := s.fallbackService.hostsOnNode(pushDB, nodeID)
+	if err != nil && pushCtx.Err() == nil {
+		errs = append(errs, fmt.Errorf("order the inbounds by their fallbacks: %w", err))
+	}
+	for _, ib := range hostsLast(slices.Concat(inbounds[start:], inbounds[:start]), hosts) {
 		desiredTags[ib.Tag] = struct{}{}
 		if fences.protectsInbound(ib) {
 			continue
@@ -248,9 +253,10 @@ func (s *InboundService) reconcileNode(ctx context.Context, rt *runtime.Remote, 
 			}
 		}
 		var runtimeIb *model.Inbound
+		var idle []string
 		var prepErr error
 		if pushCtx.Err() == nil {
-			runtimeIb, prepErr = s.buildInboundForNodePush(pushDB, ib)
+			runtimeIb, idle, prepErr = s.buildInboundForNodePush(pushDB, ib)
 		}
 		// SQL observes pushCtx. JSON work on a single payload runs synchronously,
 		// so check the budget again before recording an alias or sending it.
@@ -275,7 +281,11 @@ func (s *InboundService) reconcileNode(ctx context.Context, rt *runtime.Remote, 
 			rt.AdoptInboundAlias(runtimeIb, *alias)
 			logger.Infof("adopted compatible inbound %q on node %s as %q", alias.Tag, n.Name, ib.Tag)
 		}
-		if pushed, err := rt.ReconcileInbound(pushCtx, runtimeIb, existsOnNode); err != nil {
+		runtimeIb, pushed, withheld, err := pushWithoutRefusedFallbacks(pushCtx, rt, runtimeIb, idle, existsOnNode)
+		if withheld != nil {
+			errs = append(errs, fmt.Errorf("reconcile the fallbacks of inbound %d: %w", ib.Id, withheld))
+		}
+		if err != nil {
 			errs = append(errs, fmt.Errorf("reconcile inbound %d: %w", ib.Id, err))
 		} else if pushed {
 			if recheck != nil {
@@ -333,6 +343,38 @@ func (s *InboundService) reconcileNode(ctx context.Context, rt *runtime.Remote, 
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// hostsLast keeps the order of inbounds but puts those with fallback rules behind what the rules lead to: a node
+// takes a fallback only to what serves there already.
+func hostsLast(inbounds []*model.Inbound, hosts map[int]struct{}) []*model.Inbound {
+	late := func(ib *model.Inbound) int {
+		if _, host := hosts[ib.Id]; host {
+			return 1
+		}
+		return 0
+	}
+	slices.SortStableFunc(inbounds, func(a, b *model.Inbound) int { return late(a) - late(b) })
+	return inbounds
+}
+
+// pushWithoutRefusedFallbacks sends built, and again without the fallbacks the node refused, as they must not keep
+// the rest back. withheld is then why they are still owed: one to an inbound that is off is not until that is on.
+func pushWithoutRefusedFallbacks(ctx context.Context, rt *runtime.Remote, built *model.Inbound, idle []string, existsOnNode bool) (sent *model.Inbound, pushed bool, withheld, err error) {
+	pushed, refusal := rt.ReconcileInbound(ctx, built, existsOnNode)
+	dests, named := errors.AsType[wirecodec.RefusedFallbacks](refusal)
+	if !named {
+		return built, pushed, nil, refusal
+	}
+	sent, err = withFallbacksWhere(built, func(rule map[string]any) bool { return !slices.Contains(dests, ruleDest(rule)) })
+	if err != nil || sent == built {
+		return built, false, nil, errors.Join(refusal, err)
+	}
+	if slices.ContainsFunc(dests, func(dest string) bool { return !slices.Contains(idle, dest) }) {
+		withheld = refusal
+	}
+	pushed, err = rt.ReconcileInbound(ctx, sent, existsOnNode)
+	return sent, pushed, withheld, err
 }
 
 // OnlyNodeReconcileCoolingDown reports whether reconciliation made no new
@@ -1533,6 +1575,7 @@ func (s *InboundService) setRemoteTrafficObserved(ctx context.Context, nodeID in
 	var cutOffHere, renewedThere, pushedThere []string
 	coreChanges := newTrafficMutationBatch()
 	lifecycleLifted := false
+	fallbackOwed := false
 	var sweptTags []string
 
 	var adoptedInbounds []*model.Inbound
@@ -1717,6 +1760,14 @@ func (s *InboundService) setRemoteTrafficObserved(ctx context.Context, nodeID in
 				degradedInbounds[c.Id] = c.Tag
 			} else if !dirty && !protected {
 				pendingAdopts[c.Id] = pendingAdopt{wireSettings: adoptedSettings, config: nodeInboundConfigUpdates(c, snapIb)}
+				// A rule to an inbound that was off may be missing there until now.
+				if fallbackTargetChanged(c, snapIb) || snapIb.Enable && !c.Enable {
+					linked, err := s.fallbackService.HasDerivedFallbackTo(tx, c.Id)
+					if err != nil {
+						return false, err
+					}
+					fallbackOwed = fallbackOwed || linked
+				}
 			}
 			if (snapIb.Up != c.Up || snapIb.Down != c.Down) && (!inGrace || snapIb.Up+snapIb.Down <= c.Up+c.Down) {
 				updates["up"] = snapIb.Up
@@ -2256,7 +2307,7 @@ func (s *InboundService) setRemoteTrafficObserved(ctx context.Context, nodeID in
 				}
 				if adopt && !dirty && !justPushed && (isNew || c.NodeDeliveredFp == "" || wireChanged) {
 					wireIb := adoptedWireInboundForRow(c, snapIb, p.wireSettings, isNew)
-					if built, bErr := s.buildInboundForNodePush(tx, wireIb); bErr == nil {
+					if built, bErr := s.buildInboundAsHeld(tx, wireIb); bErr == nil {
 						wireForMemory = built
 						fp := runtime.InboundWireFingerprint(built, nodeID)
 						if fp != "" && fp != c.NodeDeliveredFp {
@@ -2376,6 +2427,12 @@ func (s *InboundService) setRemoteTrafficObserved(ctx context.Context, nodeID in
 				UpdateColumn("inbounds_adopted_at", time.Now().Unix()).Error; err != nil {
 				return false, err
 			}
+		}
+	}
+	// Only now: the check above takes a node marked in the meantime for one whose sample is out of date.
+	if fallbackOwed {
+		if err := (&NodeService{}).MarkNodeDirtyTx(tx, nodeID); err != nil {
+			return false, err
 		}
 	}
 	if err := tx.Commit().Error; err != nil {

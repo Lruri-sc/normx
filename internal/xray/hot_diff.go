@@ -17,7 +17,7 @@ import (
 type HotDiff struct {
 	TuicRelayChanges   []InboundReplacement
 	RemovedInboundTags []string
-	AddedInbounds      [][]byte
+	AddedInbounds      []InboundAddition
 	RemovedUsers       []UserOp
 	AddedUsers         []UserOp
 	// DroppedClients are emails an inbound that survives the change stopped
@@ -26,6 +26,12 @@ type HotDiff struct {
 	RemovedOutboundTags []string
 	AddedOutbounds      [][]byte
 	RoutingConfig       []byte // full new routing section; nil when unchanged
+}
+
+// InboundAddition keeps the inbound beside the JSON sent to Xray, which leaves out the panel's own marks on it.
+type InboundAddition struct {
+	Inbound *InboundConfig
+	JSON    []byte
 }
 
 // InboundReplacement is verified independently of ordinary hot changes.
@@ -243,7 +249,7 @@ func diffInbounds(oldCfg, newCfg *Config, diff *HotDiff) bool {
 			if err != nil {
 				return false
 			}
-			diff.AddedInbounds = append(diff.AddedInbounds, raw)
+			diff.AddedInbounds = append(diff.AddedInbounds, InboundAddition{Inbound: newIb, JSON: raw})
 		}
 	}
 	for i := range newCfg.InboundConfigs {
@@ -270,7 +276,7 @@ func diffInbounds(oldCfg, newCfg *Config, diff *HotDiff) bool {
 		if err != nil {
 			return false
 		}
-		diff.AddedInbounds = append(diff.AddedInbounds, raw)
+		diff.AddedInbounds = append(diff.AddedInbounds, InboundAddition{Inbound: newIb, JSON: raw})
 	}
 	return true
 }

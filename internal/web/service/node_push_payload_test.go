@@ -55,7 +55,7 @@ func TestNodePushKeepsDisabledClientsLocalPushStripsThem(t *testing.T) {
 	}
 
 	t.Run("node payload keeps the depletion-disabled client", func(t *testing.T) {
-		built, err := svc.buildInboundForNodePush(db, ib)
+		built, _, err := svc.buildInboundForNodePush(db, ib)
 		if err != nil {
 			t.Fatalf("buildInboundForNodePush: %v", err)
 		}

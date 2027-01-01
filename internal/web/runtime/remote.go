@@ -168,7 +168,7 @@ type Remote struct {
 	// pushed, keyed by panel-side tag, so reconcile can skip re-sending an
 	// unchanged inbound. Guarded by mu; dropped with the Remote on node config change.
 	pushedFP               map[string]pushedInboundState
-	inboundRetries         map[string]inboundReconcileRetry
+	inboundRetries         map[string][]inboundReconcileRetry
 	inboundRetryGeneration uint64
 	nextInboundReconcileID int
 	// supportsZstd and supportsProtobuf follow the latest validated capability response.
@@ -644,6 +644,7 @@ func (r *Remote) doScopedRequestWithLimit(ctx context.Context, method, path stri
 		}
 	}
 	if err != nil {
+		err = netsafe.WithoutRequestURL(err)
 		if inboundPush {
 			return nil, &remoteRequestError{inboundConfigTransportError{method, path, remoteIOError(err)}}
 		}
@@ -797,7 +798,7 @@ func (r *Remote) doScopedRequestWithLimit(ctx context.Context, method, path stri
 	env.configLimit = advertisedConfigLimit(resp.Header.Get(wirecodec.ConfigLimitHeader))
 	if !env.Success {
 		if inboundPush {
-			return nil, inboundConfigAPIError(method, path, env.Code, env.Msg)
+			return nil, inboundConfigAPIError(method, path, &env)
 		}
 		env.Msg = truncateNodeMessage(env.Msg)
 		return &env, &remoteAPIError{msg: env.Msg}
@@ -1048,7 +1049,10 @@ func (r *Remote) recordPushedInbound(ib *model.Inbound) {
 	state := stampPushedInbound(ib, r.node.Id)
 	r.mu.Lock()
 	r.pushedFP[ib.Tag] = state
-	delete(r.inboundRetries, ib.Tag)
+	// Taken without its refused fallbacks, an inbound still owes those, and they keep their delay.
+	r.dropInboundRetries(ib.Tag, func(retry inboundReconcileRetry) bool {
+		return len(retry.refused) == 0 || retry.fingerprint == state.fingerprint
+	})
 	r.mu.Unlock()
 }
 

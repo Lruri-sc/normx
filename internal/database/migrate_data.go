@@ -76,6 +76,7 @@ func migrationModels() []any {
 		&model.InboundMoveParticipantAction{},
 		&model.InboundMovePeer{},
 		&model.MasterRouting{},
+		&model.RevokedSession{},
 	}
 }
 
@@ -310,7 +311,8 @@ func copyTable(src, dst *gorm.DB, mdl any) (int, error) {
 	switch mdl.(type) {
 	case *model.NodePendingClientDelete, *model.NodeClientReplica, *model.NodePendingReplicaRetirement,
 		*model.NodePendingDepletion, *model.InboundMoveJob, *model.InboundMoveCheckpoint,
-		*model.InboundMoveParticipant, *model.InboundMoveParticipantAction, *model.InboundMovePeer:
+		*model.InboundMoveParticipant, *model.InboundMoveParticipantAction, *model.InboundMovePeer,
+		*model.RevokedSession:
 		// Older backups can predate these tables; the destination starts empty.
 		tables, err := src.Migrator().GetTables()
 		if err != nil {

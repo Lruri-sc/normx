@@ -334,6 +334,7 @@
         "unavailable": "Pemindahan gagal. Periksa koneksi dan izin node.",
         "invalid": "Permintaan tidak valid atau inbound tidak didukung.",
         "conflict": "Inbound atau dependensinya bentrok dengan tujuan.",
+        "hostBound": "Inbound ini memakai sesuatu milik server tempatnya berjalan, seperti berkas, soket, atau alamat lokal, atau variabel lingkungan. Hapus pengaturan itu, pindahkan inbound, lalu atur lagi di tujuan.",
         "changed": "Inbound berubah atau sedang dipindahkan."
       },
       "totalDownUp": "Total Terkirim/Diterima",

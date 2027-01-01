@@ -144,14 +144,14 @@ const shared = (which: 'cpu' | 'memory'): Lens => ({
 /* ── Secrets ──────────────────────────────────────── */
 const DOTS = '••••••••';
 /** A secret never comes back from the server; dots stand for one that is there. */
-export const secret = (key: string): Lens => ({
-  get: (s: Settings) => textOf(s, key) || (s[hasFlag(key)] && !s[clearFlag(key)] ? DOTS : ''),
+export const secret = (key: string, isThere = (s: never) => Boolean(s[hasFlag(key)])): Lens => ({
+  get: (s: Settings) => textOf(s, key) || (isThere(s as never) && !s[clearFlag(key)] ? DOTS : ''),
   set(s: Settings, value): Settings {
     const { [clearFlag(key)]: _old, ...rest } = s;
     const typed = String(value ?? '');
     if (typed === DOTS) return { ...rest, [key]: '' };
     const text = typed.replaceAll('•', '');
-    const gone = !text && Boolean(s[hasFlag(key)]);
+    const gone = !text && isThere(s as never);
     return { ...rest, [key]: text, ...(gone && { [clearFlag(key)]: true }) };
   },
 });

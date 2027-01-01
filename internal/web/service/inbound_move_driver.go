@@ -133,6 +133,13 @@ func (s *InboundService) previewDisabledMove(ctx context.Context, userID, inboun
 	if plan.SourceNodeID == destinationID {
 		return preview, plan, inboundmove.ErrInvalidPlan
 	}
+	if destinationID == 0 {
+		desired := row
+		desired.NodeID = nil
+		if err := checkMoveStageDestination(db, &desired, nil); err != nil {
+			return preview, plan, err
+		}
+	}
 	body, digest, err := encodeDisabledMoveStage(row, clients)
 	if err != nil {
 		return preview, plan, err
@@ -153,18 +160,6 @@ func (s *InboundService) previewDisabledMove(ctx context.Context, userID, inboun
 		}
 		if id == 0 {
 			if role == inboundmove.Destination {
-				desired := row
-				desired.NodeID = nil
-				conflict, err := checkPortConflictTx(db, &desired, row.Id)
-				if err != nil {
-					return preview, plan, err
-				}
-				if conflict != nil {
-					return preview, plan, &movePortTakenError{conflict}
-				}
-				if err := validateInboundBuildInput(&desired); err != nil {
-					return preview, plan, err
-				}
 				if err := checkMoveSourceListener(ctx, row.Tag, false); err != nil {
 					return preview, plan, &moveNodeError{0, err}
 				}
